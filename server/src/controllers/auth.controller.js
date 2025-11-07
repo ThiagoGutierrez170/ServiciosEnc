@@ -1,7 +1,7 @@
 import { Usuario } from '../models/usuario.model.js'; 
 import bcrypt from 'bcryptjs';
 import { generateToken } from '../utils/jwt.js';
-import { generarCodigoVerificacion } from '../utils/varication.js';
+import { generarCodigoVerificacion } from '../utils/verificacionCode.js';
 
 export const register = async (req, res) => {
     try {
