@@ -89,6 +89,19 @@ const UsuarioSchema = new Schema({
         type: Date,
     },
 
+    loginAttempts: { // Contador de intentos fallidos de login
+        type: Number,
+        default: 0
+    },
+    verificationAttempts: { // Contador de intentos fallidos de código
+        type: Number,
+        default: 0
+    },
+    lockUntil: { // Fecha/Hora hasta la que el usuario está bloqueado (Temporal)
+        type: Date,
+        default: null
+    },
+
 }, {timestamps: true});
 
 UsuarioSchema.pre('save', async function(next) {
