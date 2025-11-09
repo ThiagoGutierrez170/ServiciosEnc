@@ -2,6 +2,11 @@ import { Usuario } from '../models/usuario.model.js';
 import bcrypt from 'bcryptjs';
 import { generateToken } from '../utils/jwt.js';
 import { generarCodigoVerificacion } from '../utils/verificacionCode.js';
+import { createLogEvent } from '../utils/auditLooger.js';
+
+const MAX_LOGIN_ATTEMPTS = parseInt(process.env.MAX_LOGIN_ATTEMPTS) || 5;
+const LOCK_TIME_MS = parseInt(process.env.LOCK_TIME_MS) || 15 * 60 * 1000; // Lo fijo a 15 minutos
+const MAX_VERIFICATION_ATTEMPTS = parseInt(process.env.MAX_VERIFICATION_ATTEMPTS) || 5;
 
 export const register = async (req, res) => {
     try {
@@ -42,8 +47,6 @@ export const register = async (req, res) => {
             });
         }
         */
-        //encriptar la contraseña
-        //const hashedPassword = await bcrypt.hash(password, 10);
 
         //generar codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(email);
@@ -57,11 +60,18 @@ export const register = async (req, res) => {
             fechaNacimiento,
             codigoVerificacion,
             codigoVerificacionExpires: new Date(expiraEn),
-            lastLogin: new Date(), //actualizar la fecha del ultimo login
         });
 
         // Guardar el usuario en la base de datos
         await nuevoUsuario.save();
+
+        await createLogEvent({
+            actorId: nuevoUsuario._id,
+            accion: 'REGISTRO_EXITOSO',
+            entidad: 'Usuario',
+            objetoId: nuevoUsuario._id,
+            detalles: 'Registro de usuario exitoso'
+        });
 
         //Generar el token
         const token = await generateToken({ id: nuevoUsuario._id, rol: nuevoUsuario.rol });
@@ -73,12 +83,12 @@ export const register = async (req, res) => {
         return res.status(201).json({ 
             ok: true, 
             message: 'Usuario creado exitosamente',
-            data: {
+            /*data: {
                 token: token,
                 usuario: nuevoUsuario._id,
                 rol: nuevoUsuario.rol, 
                 email: nuevoUsuario.email
-            }
+            }*/
         });
 
     } catch (error) {
@@ -122,30 +132,71 @@ export const login = async (req, res) => {
                 message: 'La contraseña o el usuario son incorrectos'
             });
         }
-        
+        //verificar si el usuario esta bloqueado por intentos fallidos
+        if (usuario.lockUntil && usuario.lockUntil > new Date()) {
+            await createLogEvent({ 
+                actorId: usuario._id,
+                accion: 'CUENTA_BLOQUEADA',
+                entidad: 'Usuario',
+                objetoId: usuario._id,
+                detalles: `Cuenta bloqueada por alcanzar el máximo de intentos de login (${MAX_LOGIN_ATTEMPTS})`
+            });
+            return res.status(429).json({ // 429 código de error de rate limiting
+                ok: false,
+                message: `Demasiados intentos. Cuenta bloqueada por 15 minutos.`,
+            });
+        }
         //verificar si la contraseña es correcta
         const passwordCorrecto = await bcrypt.compare(password, usuario.password);
         if (!passwordCorrecto) {
+            // Incrementar el contador de intentos fallidos
+            usuario.loginAttempts += 1;
+            if (usuario.loginAttempts >= MAX_LOGIN_ATTEMPTS) {
+                usuario.lockUntil = new Date(Date.now() + LOCK_TIME_MS);
+                usuario.loginAttempts = 0; // Resetear el contador
+                await usuario.save(); // Guardar el bloqueo y el intento fallido
+                return res.status(429).json({
+                    ok: false,
+                    message: `Máximo de intentos alcanzado. Cuenta bloqueada por 15 minutos.`
+                });
+            }
+            await usuario.save(); // Guardar el intento fallido
+            await createLogEvent({ 
+                actorId: usuario._id,
+                accion: 'LOGIN_FALLIDO',
+                entidad: 'Usuario',
+                objetoId: usuario._id,
+                detalles: `Contraseña incorrecta. Intentos fallidos: ${usuario.loginAttempts}`
+            });
             return res.status(400).json({
                 ok: false,
                 message: 'La contraseña o el usuario son incorrectos'
             });
         }
 
-        //actualizar la fecha del ultimo login
-        usuario.lastLogin = new Date();
+        usuario.loginAttempts = 0; // Resetear el contador de intentos fallidos
+        usuario.lockUntil = null; // Borrar el bloqueo temporal
+        usuario.lastLogin = new Date(); // Actualizar la fecha del último login
         await usuario.save();
 
-        //generar el token
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'LOGIN_EXITOSO',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Inicio de sesión exitoso'
+        });
+
+        // Generar el token
         const token = await generateToken({ id: usuario._id, rol: usuario.rol });
 
-        //enviar el token y el usuario a la cookie
+        // Enviar el token y el usuario a la cookie
         res.cookie('token', token);
 
         return res.status(200).json({ 
             ok: true, 
             message: 'Usuario autenticado exitosamente',
-            data: { token }
+            //data: { token }
         });
     } catch (error) {
         // Manejo de errores internos inesperados o de la base de datos
@@ -207,10 +258,7 @@ export const reenviarCodigo = async (req, res) => {
         return res.status(200).json({
             ok: true,
             message: 'Codigo de verificacion enviado exitosamente',
-            data: {
-                codigoVerificacion,
-                expiraEn,
-            }
+            //data: {codigoVerificacion, expiraEn,}
         });
     } catch (error) {
         console.error('Error al enviar el codigo de verificacion:', error);
@@ -265,14 +313,18 @@ export const actualizarEmail = async (req, res) => {
 
         await usuario.save();
 
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'ACTUALIZACION_EMAIL_EXITOSA',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Actualización de email exitosa.'
+        });
+
         return res.status(200).json({
             ok: true,
             message: 'Email actualizado exitosamente',
-            data: {
-                email: newEmail,
-                codigoVerificacion,
-                expiraEn,
-            }
+            //data: { email: newEmail, codigoVerificacion, expiraEn,}
         });
     } catch (error) {
         console.error('Error al actualizar el email:', error);
@@ -302,10 +354,10 @@ export const verificarCuenta = async (req, res) => {
              return res.status(200).json({ // Usamos 200 ya que no es un error de código, sino de estado.
                 ok: true,
                 message: 'Tu cuenta ya ha sido verificada y está activa.',
-                data: {
+                /*data: {
                     email: usuario.email,
                     rol: usuario.rol,
-                }
+                }*/
             });
         }
 
@@ -322,17 +374,56 @@ export const verificarCuenta = async (req, res) => {
                 message: 'El codigo de verificacion ha expirado'
             });
         }
-        if (usuario.codigoVerificacion !== String(codigoVerificacion)) { 
-            return res.status(400).json({
+
+        // Verificar si el usuario ha superado el límite de intentos de código
+        if (usuario.verificationAttempts >= MAX_VERIFICATION_ATTEMPTS) {
+            await createLogEvent({
+                actorId: usuario._id,
+                accion: 'MAX_INTENTOS_CODIGO_SUPERADOS',
+                entidad: 'Usuario',
+                objetoId: usuario._id,
+                detalles: 'Máximo de intentos de código alcanzado'
+            });
+            return res.status(429).json({
                 ok: false,
-                message: 'El codigo de verificacion no coincide'
+                message: 'Máximo de intentos de código alcanzado. Solicita un nuevo código.'
             });
         }
+
+        if (usuario.codigoVerificacion !== String(codigoVerificacion)) { 
+            // Incrementar el contador de intentos fallidos
+            usuario.verificationAttempts += 1;
+            await usuario.save();
+
+            const intentosRestantes = MAX_VERIFICATION_ATTEMPTS - usuario.verificationAttempts;
+
+            if (intentosRestantes <= 0) {
+                 return res.status(429).json({
+                    ok: false,
+                    message: `Máximo de intentos de código alcanzado. Solicita un nuevo código.`
+                });
+            }
+
+            return res.status(400).json({
+                ok: false,
+                message: `El código de verificación no coincide. Intentos restantes: ${intentosRestantes}`
+            });
+        }
+
         usuario.estado = 'activo';
         usuario.codigoVerificacion = undefined;
         usuario.codigoVerificacionExpires = undefined;
+        usuario.verificationAttempts = 0; // Resetear el contador de intentos fallidos
 
         await usuario.save();
+        // Guardar el evento de validación exitosa
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'VALIDACION_EXITOSA',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'valicación de cuenta exitosa.'
+        });
 
         return res.status(200).json({
             ok: true,
