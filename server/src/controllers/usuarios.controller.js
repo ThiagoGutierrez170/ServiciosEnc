@@ -1,6 +1,7 @@
 import { Usuario } from '../models/usuario.model.js';
 import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
+import { validarFechaNacimiento } from '../utils/dateValidacion.js';
 
 export const getUsuarioPerfil = async (req, res) => {
     // se obtiene el id ya validado en el middleware
@@ -32,6 +33,9 @@ export const editarUsuario = async (req, res) => {
     const { nombre, apellido, fechaNacimiento, } = req.body;
 
     const userId = req.userId;
+    const update = {}; 
+    const datos_anteriores = {};
+    const datos_nuevos = {};
     try {
         const usuario = await Usuario.findById(userId);
         if (!usuario) {
@@ -41,30 +45,53 @@ export const editarUsuario = async (req, res) => {
             });
         }
 
-        //objeto de actualizacion
-        const update = {
-            ...(nombre && { nombre }),
-            ...(apellido && { apellido }),
-            ...(fechaNacimiento && { fechaNacimiento }),
-        };
+        //verificar si la fecha de nacimiento es valida
+        if (!validarFechaNacimiento(fechaNacimiento)) {
+            return res.status(400).json({
+                ok: false,
+                message: 'La fecha de nacimiento no es valida'
+            });
+        }
 
-        //validacion de campos
+        if (nombre && usuario.nombre !== nombre) {
+            update.nombre = nombre;
+            datos_anteriores.nombre = usuario.nombre;
+            datos_nuevos.nombre = nombre;
+        }
+        
+        if (apellido && usuario.apellido !== apellido) {
+            update.apellido = apellido;
+            datos_anteriores.apellido = usuario.apellido;
+            datos_nuevos.apellido = apellido;
+        }
+        
+        if (fechaNacimiento && new Date(usuario.fechaNacimiento).toISOString().split('T')[0] !== fechaNacimiento) {
+            update.fechaNacimiento = fechaNacimiento;
+            datos_anteriores.fechaNacimiento = usuario.fechaNacimiento;
+            datos_nuevos.fechaNacimiento = fechaNacimiento;
+        }
+
+        // Validación de campos
         if (Object.keys(update).length === 0) {
             return res.status(400).json({
                 ok: false,
                 message: 'No hay campos para actualizar'
             });
         }
-
+        
         Object.assign(usuario, update);
         await usuario.save();
 
         await createLogEvent({
             actorId: usuario._id,
-            accion: 'ACTUALIZACION_PERFIL_EXITOSA',
+            accion: 'ACTUALIZACION', 
             entidad: 'Usuario',
             objetoId: usuario._id,
-            detalles: 'Actualización de perfil exitosa'
+            detalles: `Actualización de perfil exitosa. Campos modificados: ${Object.keys(update).join(', ')}`,
+            datos: { // estructura de datos antes y despues de la actualización
+                datos_anteriores: datos_anteriores, 
+                datos_nuevos: datos_nuevos 
+            }
         });
 
         //preparar respuesta sin campos sensibles
@@ -74,8 +101,7 @@ export const editarUsuario = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: 'Perfil actualizado exitosamente',
-            data: response
+            message: 'Perfil actualizado exitosamente'
         });
     } catch (error) {
         console.error('Error al actualizar datos:', error);
@@ -129,10 +155,10 @@ export const cambiarPassword = async (req, res) => {
         if (!passwordCorrecto) {
             await createLogEvent({
                 actorId: usuario._id,
-                accion: 'CAMBIO_DE_CONTRASEÑA_FALLIDA',
+                accion: 'SEGURIDAD',
                 entidad: 'Usuario',
                 objetoId: usuario._id,
-                detalles: 'Validación de contraseña actual para cambio de contraseña, fallida'
+                detalles: 'Cambio de contraseña fallido: La contraseña actual es incorrecta.',
             });
 
             return res.status(400).json({
@@ -147,9 +173,10 @@ export const cambiarPassword = async (req, res) => {
 
         await createLogEvent({
             actorId: usuario._id,
-            accion: 'CAMBIO_DE_CONTRASEÑA',
+            accion: 'SEGURIDAD',
             entidad: 'Usuario',
             objetoId: usuario._id,
+            datos: { email: usuario.email },
             detalles: 'Cambio de contraseña exitosa'
         });
 
@@ -192,10 +219,16 @@ export const eliminarUsuario = async (req, res) => {
 
         await createLogEvent({
             actorId: usuario._id,
-            accion: 'ELIMINACION_USUARIO_EXITOSA',
+            accion: 'ELIMINACION',
             entidad: 'Usuario',
             objetoId: usuario._id,
-            detalles: 'Eliminación de usuario exitosa'
+            detalles: 'Eliminación de usuario exitosa',
+            datos: {
+                nombre: usuario.nombre,
+                apellido: usuario.apellido,
+                email: usuario.email,
+                rol: usuario.rol
+            }
         });
 
         return res.status(200).json({
