@@ -153,9 +153,11 @@ export const cambiarPassword = async (req, res) => {
             detalles: 'Cambio de contraseña exitosa'
         });
 
+        res.clearCookie('token');
+
         return res.status(200).json({
             ok: true,
-            message: 'Contraseña cambiada exitosamente'
+            message: 'Contraseña cambiada exitosamente. requiere iniciar sesión de nuevo.'
         });
     } catch (error) {
         console.error('Error al cambiar la contraseña:', error);
