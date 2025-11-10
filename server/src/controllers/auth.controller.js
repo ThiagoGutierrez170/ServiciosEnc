@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { generateToken } from '../utils/jwt.js';
 import { generarCodigoVerificacion } from '../utils/verificacionCode.js';
 import { createLogEvent } from '../utils/auditLooger.js';
+import { validarFechaNacimiento } from '../utils/dateValidacion.js';
 
 const MAX_LOGIN_ATTEMPTS = parseInt(process.env.MAX_LOGIN_ATTEMPTS) || 5;
 const LOCK_TIME_MS = parseInt(process.env.LOCK_TIME_MS) || 15 * 60 * 1000; // Lo fijo a 15 minutos
@@ -27,6 +28,14 @@ export const register = async (req, res) => {
             return res.status(400).json({
                 ok: false,
                 message: 'El email ya esta registrado'
+            });
+        }
+
+        //verificar si la fecha de nacimiento es valida
+        if (!validarFechaNacimiento(fechaNacimiento)) {
+            return res.status(400).json({
+                ok: false,
+                message: 'La fecha de nacimiento no es valida'
             });
         }
 
@@ -67,10 +76,17 @@ export const register = async (req, res) => {
 
         await createLogEvent({
             actorId: nuevoUsuario._id,
-            accion: 'REGISTRO_EXITOSO',
+            accion: 'CREACION',
             entidad: 'Usuario',
             objetoId: nuevoUsuario._id,
-            detalles: 'Registro de usuario exitoso'
+            detalles: 'usuario creado exitosamente',
+            datos: {
+                nombre: nuevoUsuario.nombre,
+                apellido: nuevoUsuario.apellido,
+                email: nuevoUsuario.email,
+                rol: nuevoUsuario.rol,
+                fechaNacimiento: nuevoUsuario.fechaNacimiento
+            }
         });
 
         //Generar el token
@@ -136,10 +152,11 @@ export const login = async (req, res) => {
         if (usuario.lockUntil && usuario.lockUntil > new Date()) {
             await createLogEvent({ 
                 actorId: usuario._id,
-                accion: 'CUENTA_BLOQUEADA',
+                accion: 'SEGURIDAD',
                 entidad: 'Usuario',
                 objetoId: usuario._id,
-                detalles: `Cuenta bloqueada por alcanzar el máximo de intentos de login (${MAX_LOGIN_ATTEMPTS})`
+                detalles: `Cuenta bloqueada por 15 minutos por alcanzar el máximo de intentos de login (${MAX_LOGIN_ATTEMPTS})`,
+                datos: { email: usuario.email, lockUntil: usuario.lockUntil }
             });
             return res.status(429).json({ // 429 código de error de rate limiting
                 ok: false,
@@ -162,11 +179,11 @@ export const login = async (req, res) => {
             }
             await usuario.save(); // Guardar el intento fallido
             await createLogEvent({ 
-                actorId: usuario._id,
-                accion: 'LOGIN_FALLIDO',
+                accion: 'SEGURIDAD',
                 entidad: 'Usuario',
                 objetoId: usuario._id,
-                detalles: `Contraseña incorrecta. Intentos fallidos: ${usuario.loginAttempts}`
+                detalles: `Contraseña incorrecta. Intentos fallidos: ${usuario.loginAttempts}`,
+                datos: { email: usuario.email }
             });
             return res.status(400).json({
                 ok: false,
@@ -181,10 +198,11 @@ export const login = async (req, res) => {
 
         await createLogEvent({
             actorId: usuario._id,
-            accion: 'LOGIN_EXITOSO',
+            accion: 'SEGURIDAD',
             entidad: 'Usuario',
             objetoId: usuario._id,
-            detalles: 'Inicio de sesión exitoso'
+            detalles: 'Inicio de sesión exitoso',
+            datos: { lastLogin: usuario.lastLogin, lockUntil: usuario.lockUntil }
         });
 
         // Generar el token
@@ -305,6 +323,15 @@ export const actualizarEmail = async (req, res) => {
         // generar y enviar nuevo codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(newEmail);
 
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'SEGURIDAD',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Actualización de email exitosa.',
+            datos: { emailAnterior: usuario.email, emailNuevo: newEmail }
+        });
+
         //actualizar el email
         usuario.email = newEmail;
         usuario.codigoVerificacion = codigoVerificacion;
@@ -312,14 +339,6 @@ export const actualizarEmail = async (req, res) => {
         usuario.estado = 'pendiente_validacion';
 
         await usuario.save();
-
-        await createLogEvent({
-            actorId: usuario._id,
-            accion: 'ACTUALIZACION_EMAIL_EXITOSA',
-            entidad: 'Usuario',
-            objetoId: usuario._id,
-            detalles: 'Actualización de email exitosa.'
-        });
 
         return res.status(200).json({
             ok: true,
@@ -354,10 +373,6 @@ export const verificarCuenta = async (req, res) => {
              return res.status(200).json({ // Usamos 200 ya que no es un error de código, sino de estado.
                 ok: true,
                 message: 'Tu cuenta ya ha sido verificada y está activa.',
-                /*data: {
-                    email: usuario.email,
-                    rol: usuario.rol,
-                }*/
             });
         }
 
@@ -379,7 +394,7 @@ export const verificarCuenta = async (req, res) => {
         if (usuario.verificationAttempts >= MAX_VERIFICATION_ATTEMPTS) {
             await createLogEvent({
                 actorId: usuario._id,
-                accion: 'MAX_INTENTOS_CODIGO_SUPERADOS',
+                accion: 'SEGURIDAD',
                 entidad: 'Usuario',
                 objetoId: usuario._id,
                 detalles: 'Máximo de intentos de código alcanzado'
