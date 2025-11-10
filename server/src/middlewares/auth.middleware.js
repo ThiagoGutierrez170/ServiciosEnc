@@ -19,6 +19,7 @@ export const authMiddleware = (req, res, next) => {
         
         // Adjuntar el ID del usuario al request
         req.userId = decoded.id;
+        req.userRol = decoded.rol;
         
         // Continuar al siguiente controlador
         next();
@@ -30,4 +31,17 @@ export const authMiddleware = (req, res, next) => {
             message: 'Token no válido o expirado.' 
         });
     }
+};
+
+export const isAdmin = (req, res, next) => {
+    const userRol = req.userRol; 
+    console.log(userRol);
+    if (userRol !== 'admin') {
+        return res.status(403).json({
+            ok: false,
+            message: 'No tienes permisos de administrador para acceder a esta ruta.'
+        });
+    }
+
+    next();
 };
