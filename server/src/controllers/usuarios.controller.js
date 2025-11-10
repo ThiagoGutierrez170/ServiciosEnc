@@ -1,5 +1,6 @@
 import { Usuario } from '../models/usuario.model.js';
 import bcrypt from 'bcryptjs';
+import { createLogEvent } from '../utils/auditLooger.js';
 
 export const getUsuarioPerfil = async (req, res) => {
     // se obtiene el id ya validado en el middleware
@@ -57,6 +58,14 @@ export const editarUsuario = async (req, res) => {
 
         Object.assign(usuario, update);
         await usuario.save();
+
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'ACTUALIZACION_PERFIL_EXITOSA',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Actualización de perfil exitosa'
+        });
 
         //preparar respuesta sin campos sensibles
         const response = usuario.toJSON();
@@ -118,6 +127,14 @@ export const cambiarPassword = async (req, res) => {
         //verifica que la contraseña actual contra el hash almacenado
         const passwordCorrecto = await bcrypt.compare(passwordActual, usuario.password);
         if (!passwordCorrecto) {
+            await createLogEvent({
+                actorId: usuario._id,
+                accion: 'CAMBIO_DE_CONTRASEÑA_FALLIDA',
+                entidad: 'Usuario',
+                objetoId: usuario._id,
+                detalles: 'Validación de contraseña actual para cambio de contraseña, fallida'
+            });
+
             return res.status(400).json({
                 ok: false,
                 message: 'La contraseña actual es incorrecta'
@@ -127,6 +144,14 @@ export const cambiarPassword = async (req, res) => {
         //actualiza la contraseña
         usuario.password = newPassword;
         await usuario.save();
+
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'CAMBIO_DE_CONTRASEÑA',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Cambio de contraseña exitosa'
+        });
 
         return res.status(200).json({
             ok: true,
@@ -163,6 +188,14 @@ export const eliminarUsuario = async (req, res) => {
         //limpiar la cookie
         res.clearCookie('token');
 
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'ELIMINACION_USUARIO_EXITOSA',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Eliminación de usuario exitosa'
+        });
+
         return res.status(200).json({
             ok: true,
             message: 'Usuario eliminado exitosamente'
@@ -176,7 +209,7 @@ export const eliminarUsuario = async (req, res) => {
     }
 };
 
-export const crearApelacion = async (req, res) => {
+export const crearApelacion = async (req, res) => { // funcion para que un usuario cree una apelacion, implementacion proximamente
     const userId = req.userId;
     const { motivo } = req.body;
 
