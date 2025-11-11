@@ -244,7 +244,7 @@ export const eliminarUsuario = async (req, res) => {
     }
 };
 
-export const crearApelacion = async (req, res) => { // funcion para que un usuario cree una apelacion, implementacion proximamente
+export const crearApelacion = async (req, res) => { 
     const userId = req.userId;
     const { motivo } = req.body;
 
@@ -263,6 +263,13 @@ export const crearApelacion = async (req, res) => { // funcion para que un usuar
                 message: 'Usuario no encontrado'
             });
         }
+        
+        if (usuario.estado == 'activo') {
+            return res.status(400).json({
+                ok: false,
+                message: 'Tu cuenta no está bloqueada. No puedes crear una apelación.'
+            });
+        }
 
         //verifica si ya existe una apelacion pendiente
         const apelacionPendiente = usuario.apelaciones.some(apelacion => apelacion.estado === 'pendiente');
@@ -274,16 +281,29 @@ export const crearApelacion = async (req, res) => { // funcion para que un usuar
         }
 
         //crear apelacion
-        const apelacion = new Apelacion({
+        const nuevaApelacion ={
             motivo,
-        });
+        };
 
-        usuario.apelaciones.push(apelacion);
+        usuario.apelaciones.push(nuevaApelacion);
+
+        createLogEvent({
+            actorId: userId,
+            accion: 'CREACION',
+            entidad: 'USUARIO',
+            objetoId: userId,
+            detalles: `Nueva apelación creada por ${userId}. Motivo: ${motivo}`,
+            datos: {
+                motivo: nuevaApelacion
+            }
+        });
+        
         await usuario.save();
+
         return res.status(201).json({
             ok: true,
             message: 'Apelación creada exitosamente',
-            data: apelacion
+            data: nuevaApelacion
         });
     } catch (error) {
         console.error('Error al crear la apelación:', error);
