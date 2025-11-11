@@ -35,7 +35,6 @@ export const authMiddleware = (req, res, next) => {
 
 export const isAdmin = (req, res, next) => {
     const userRol = req.userRol; 
-    console.log(userRol);
     if (userRol !== 'admin') {
         return res.status(403).json({
             ok: false,

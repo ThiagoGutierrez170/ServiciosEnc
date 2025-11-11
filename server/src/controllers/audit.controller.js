@@ -1,4 +1,6 @@
 import { AuditLog } from '../models/AuditLog.model.js';
+import { Usuario } from '../models/usuario.model.js';
+import { createLogEvent } from '../utils/auditLooger.js';
 
 export const getAuditLogs = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
@@ -69,5 +71,152 @@ export const getAuditLogs = async (req, res) => {
     }
 };
 
+//traer datos del usuario solicitado. visualizacion de apelacionesn  //proximamente traer reportes del usuario
+export const traerDatosUsuario = async (req, res) => {
+    try {
+        const userId = req.params.id;
+
+        const usuario = await Usuario.findById(userId)
+            .select('-password');
         
+        if (!usuario) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Usuario no encontrado'
+            });
+        }
+
+        const response = usuario.toJSON();
+
+        //poner reportes proximamente
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Datos del usuario obtenidos exitosamente',
+            data: response
+        });
+    } catch (error) {
+        console.error('Error al obtener los datos del usuario:', error);
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al obtener los datos del usuario.'
+        });
+    }
+};
+
+//bloquear o desbloquear usuario
+export const bloquearDesbloquearUsuario = async (req, res) => {
+    const targetUserId = req.params.id;
+    const adminId = req.userId;
+
+    const { estado, motivo, duracionDias } = req.body;
+
+    const estados = ['activo', 'bloqueado_temporal', 'bloqueado_permanente'];
+    
+    if (!estados.includes(estado)) {
+        return res.status(400).json({
+            ok: false,
+            message: 'El estado no es valido'
+        });
+    }
+
+    //validacion para bloqueo temporal
+    if (estado === 'bloqueado_temporal' && (!motivo || !duracionDias || duracionDias <= 0)) {
+        return res.status(400).json({
+            ok: false,
+            message: 'Debes especificar el motivo y la duración de bloqueo temporal'
+        });
+    }
+
+    //validacion para bloqueo permanente 
+    if (estado === 'bloqueado_permanente' && (!motivo)) {
+        return res.status(400).json({
+            ok: false,
+            message: 'Debes especificar el motivo del bloqueo permanente'
+        });
+    }
+
+    try {
+        const usuario = await Usuario.findById(targetUserId);
+
+        if (!usuario){
+            return res.status(400).json({
+                ok: false,
+                message: 'Usuario no encontrado'
+            });
+        }
+
+        if (usuario.estado === estado){
+            return res.status(200).json({
+                ok: true,
+                message: `el usuario ya se encuentra en el estado '${estado}'`
+            })
+        }
+
+        const update = { estado };
+        const datos_anteriores = { estado: usuario.estado, fechaDesbloqueo: usuario.fechaDesbloqueo || null}
+        const datos_nuevos = { estado };
+        let detallesLog = `Cambio de estado del usuario ${usuario.email} de '${usuario.estado}' a '${estado}'.`;
+
+        if (estado === 'bloqueado_temporal') {
+            const fechaDesbloqueo = new Date();
+            fechaDesbloqueo.setDate(fechaDesbloqueo.getDate() + duracionDias);
+
+            update.fechaDesbloqueo = fechaDesbloqueo;
+            
+            //update.push = { banderas: { motivo: motivo } };
+
+            datos_nuevos.motivo = motivo;
+            datos_nuevos.duracionDias = duracionDias;
+            detallesLog += ` Motivo: ${motivo}. Duración: ${fechaDesbloqueo.toISOString().split('T')[0]}.`;
+        } else if (estado === 'bloqueado_permanente') {
+            update.fechaDesbloqueo = null;
+            datos_nuevos.motivo = motivo;
+            detallesLog += ` Motivo: ${motivo}.`;
+        } else if (estado === 'activo') {
+            update.fechaDesbloqueo = null;
+            detallesLog += ` Usuario desbloqueado.`;
+        }
+
+        //actualizar usuario
+        await Usuario.findByIdAndUpdate(targetUserId, update, { new: true });
+
+        await createLogEvent({
+            actorId: adminId,
+            accion: 'SEGURIDAD',
+            entidad: 'USUARIO',
+            objetoId: targetUserId,
+            detalles: detallesLog,
+            datos:{
+                datos_anteriores: datos_anteriores,
+                datos_nuevos: datos_nuevos
+            }
+        });
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Usuario actualizado exitosamente',
+            data: {estado: update.estado}
+        });
+    } catch (error) {
+        console.error('Error al actualizar el usuario:', error);
+        if (error.name === 'CastError') {
+            return res.status(400).json({
+                ok: false,
+                message: 'Formato de ID de usuario no válido.'
+            });
+        }
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al actualizar el usuario.'
+        });
+    }
+};
+
+//traer listado de apelaciones
+
+
+//traer una apelacion
+
+//aceptar o rechazar apelacion
 
