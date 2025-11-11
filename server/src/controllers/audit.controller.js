@@ -214,6 +214,87 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
 };
 
 //traer listado de apelaciones
+export const getApelaciones = async (req, res) => {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const estadoFiltro = req.query.estado || 'pendiente';
+    const estadosPermitidos = Array.isArray(req.query.estado) ? req.query.estado : [estadoFiltro];
+
+    try {
+        const agregationPipeline = [
+            {
+                $unwind: '$apelaciones'
+            },
+            {
+                $match: {
+                    'apelaciones.estado': { $in: estadosPermitidos }
+                }
+            },
+            {
+                $project: {
+                    _id: 0,
+                    apelacionId: '$apelaciones._id',
+                    estado: '$apelaciones.estado',
+                    motivo: '$apelaciones.motivo',
+                    fecha: '$apelaciones.createdAt',
+                    usuario:
+                        {
+                            _id: '$_id',
+                            nombre: '$nombre',
+                            apellido: '$apellido',
+                            email: '$email',
+                            rol: '$rol',
+                            estado: '$estado',
+                        }
+                }
+
+            },
+            //ordenar por fecha de apelacion descendente
+            { $sort: { fecha: 1}}
+        ];
+
+        const apelaciones = await Usuario.aggregate([
+            ...agregationPipeline,
+            { $skip: skip },
+            { $limit: limit }
+        ]);
+
+        const totalResult = await Usuario.aggregate([
+            ...agregationPipeline,
+            { $count: 'total' }
+        ]);
+
+        const totalApelaciones = totalResult.length > 0 ? totalResult[0].total : 0;
+        const totalPages = Math.ceil(totalApelaciones / limit);
+
+        return res.status(200).json({
+            ok: true,
+            message: `Listado de Apelaciones ${estadoFiltro} obtenidos exitosamente`,
+            data: {
+                apelaciones,
+                pagination: {
+                    totalApelaciones,
+                    currentPage: page,
+                    totalPages,
+                    limit
+                }
+            }
+        });
+    } catch (error) {
+        console.error('Error al obtener las apelaciones:', error);
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al obtener las apelaciones.'
+        });
+    }
+};
+
+
+
+
+
 
 
 //traer una apelacion
