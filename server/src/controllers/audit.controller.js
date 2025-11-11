@@ -291,13 +291,87 @@ export const getApelaciones = async (req, res) => {
     }
 };
 
+export const responderApelacion = async (req, res) => {
+    const { userId, apelacionId } = req.params;
+    const adminId = req.userId;
+    const {nuevoEstado, comentarioAdmin} = req.body;
+
+    const estado = ['aceptada', 'rechazada'];
+
+    if (!estado.includes(nuevoEstado) || !comentarioAdmin) {
+        return res.status(400).json({
+            ok: false,
+            message: 'El estado o el comentario no son validos'
+        });
+    }
+
+    try {
+        const usuario = await Usuario.findById(userId);
+        if (!usuario) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Usuario no encontrado'
+            });
+        }
+
+        const apelacion = usuario.apelaciones.id(apelacionId);
+        if (!apelacion) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Apelación no encontrada'
+            });
+        }
+
+        if (apelacion.estado != 'pendiente') {
+            return res.status(400).json({
+                ok: false,
+                message: 'La apelación no está en estado pendiente'
+            });
+        }
+
+        apelacion.estado = nuevoEstado;
+        apelacion.comentarioAdmin = comentarioAdmin;
+
+        let LogDetalles = `Apelación ${apelacionId} del usuario ${usuario.email}. `;
+
+        if (nuevoEstado === 'aceptada') {
+            if (usuario.estado !== 'activo') {
+                usuario.estado = 'activo';
+                usuario.fechaDesbloqueo = null;
+                LogDetalles += `Se cambió el estado a 'activo' y se desbloqueó la cuenta.`;
+            } else {
+                LogDetalles += `Ya estaba activo.`;
+            }
+        }
+        // si se rechaza, no se hace cambios
+        await usuario.save();
+        
+        await createLogEvent({
+            actorId: adminId,
+            accion: 'SEGURIDAD',
+            entidad: 'USUARIO',
+            objetoId: userId,
+            detalles: LogDetalles,
+            datos: {
+                apelacionId,
+                estado: apelacion.estado,
+                comentario: apelacion.comentario
+            }
+        });
+
+        return res.status(200).json({
+            ok: true,
+            message: `Apelación ${nuevoEstado} exitosamente.`,
+        });
+    } catch (error) {
+        console.error('Error al responder la apelación:', error);
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al responder la apelación.'
+        });
+    }
+};
 
 
 
-
-
-
-//traer una apelacion
-
-//aceptar o rechazar apelacion
-
+       
