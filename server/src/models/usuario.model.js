@@ -38,6 +38,10 @@ const UsuarioSchema = new Schema({
         default: 'pendiente_validacion',
         required: true,
     },
+    verificado: {
+        type: Boolean,
+        default: false,
+    },
     nombre: {
         type: String,
         required: [true, 'El nombre es obligatorio'],

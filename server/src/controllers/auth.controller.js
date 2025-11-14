@@ -426,6 +426,7 @@ export const verificarCuenta = async (req, res) => {
         }
 
         usuario.estado = 'activo';
+        usuario.verificado = true;
         usuario.codigoVerificacion = undefined;
         usuario.codigoVerificacionExpires = undefined;
         usuario.verificationAttempts = 0; // Resetear el contador de intentos fallidos
@@ -434,7 +435,7 @@ export const verificarCuenta = async (req, res) => {
         // Guardar el evento de validación exitosa
         await createLogEvent({
             actorId: usuario._id,
-            accion: 'VALIDACION_EXITOSA',
+            accion: 'SEGURIDAD',
             entidad: 'Usuario',
             objetoId: usuario._id,
             detalles: 'valicación de cuenta exitosa.'

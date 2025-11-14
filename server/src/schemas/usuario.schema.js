@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+const passwordComplexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@$!%*?&\.\,-]{8,}$/;
+
+export const editarUsuarioSchema = z.object({
+    nombre: 
+        z.string({
+            required_error: 'El nombre es obligatorio'
+        })
+        .min(3, { message: 'El nombre debe tener al menos 3 caracteres' })
+        .max(50, { message: 'El nombre no debe exceder los 50 caracteres' })
+        .optional(),
+        
+    apellido:
+        z.string({
+            required_error: 'El apellido es obligatorio'
+        })
+        .min(3, { message: 'El apellido debe tener al menos 3 caracteres' })
+        .max(50, { message: 'El apellido no debe exceder los 50 caracteres' })
+        .optional(),
+
+}).refine((data) => {
+    return data.nombre !== undefined || data.apellido !== undefined;
+}, {
+    message: 'Debe proporcionar al menos un campo para actualizar: nombre o apellido.',
+    path: ['body'],
+});
+
+export const cambiarPasswordSchema = z.object({
+    passwordActual: z.string({
+        required_error: 'La contraseña actual es obligatoria'
+    }).min(1, { message: 'La contraseña actual no puede estar vacía' }),
+
+    newPassword: z.string({
+        required_error: 'La nueva contraseña es obligatoria'
+    })
+    .min(8, { message: 'La nueva contraseña debe tener al menos 8 caracteres' })
+    .regex(passwordComplexityRegex,
+        { message: 'La nueva contraseña debe contener al menos una letra mayúscula, una letra minúscula y un número.' }
+    )
+});
+
+
+export const crearApelacionSchema = z.object({
+    motivo: z.string({
+        required_error: 'El motivo de la apelación es obligatorio'
+    })
+    .min(30, { message: 'El motivo de la apelación debe tener al menos 30 caracteres' })
+    .max(200, { message: 'El motivo de la apelación no debe exceder los 200 caracteres' }) 
+});
