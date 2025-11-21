@@ -133,7 +133,7 @@ export const administrarHorarios = async (req, res) => {
             actorId: userId,
             accion: 'ACTUALIZACION',
             entidad: 'Profesional',
-            objetoId: userId,
+            objetoId: profesional._id,
             detalles: 'Horarios actualizados',
             datos: {
                 horarioAnterior: horarioAnterior,
@@ -228,7 +228,7 @@ export const cambioEstadoProfesional = async (req, res) => {
             actorId: userId,
             accion: 'ACTUALIZACION',
             entidad: 'Profesional',
-            objetoId: userId,
+            objetoId: profesional._id,
             detalles: `Estado del profesional cambiado de ${estadoAnterior} a ${estadoNuevo}`,
             datos: {
                 estadoAnterior: estadoAnterior,
@@ -259,5 +259,128 @@ export const cambioEstadoProfesional = async (req, res) => {
 };
         
 //traer perfil profesional
+export const getPerfilProfesional = async (req, res) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            return res.status(401).json({
+                ok: false,
+                message: 'No autorizado'
+            });
+        }
+
+        const profesional = await Profesional.findOne({ usuarioId: userId }).select('-horarios');// no traer horarios
+        if (!profesional) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Perfil profesional no encontrado o no existe'
+            });
+        }
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Perfil profesional obtenido exitosamente',
+            perfil: profesional
+        });
+    } catch (error) {
+        console.error('Error al obtener el perfil profesional:', error);
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al obtener el perfil profesional.'
+        });
+    }
+};
 
 //actualizar perfil profesional
+export const actualizarPerfilProfesional = async (req, res) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            return res.status(401).json({
+                ok: false,
+                message: 'usuario no encotrado'
+            });
+        }
+
+        const profesional = await Profesional.findOne({ usuarioId: userId });
+        if (!profesional) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Perfil profesional no encontrado o no existe'
+            });
+        }
+        
+        const { rubro, descripcion, telefono, direccion, coordenadas } = req.body;
+        const update = {};
+        const datos_anteriores= {};
+        const datos_nuevos = {};
+
+        if (rubro && profesional.rubro !== rubro) {
+            update.rubro = rubro;
+            datos_anteriores.rubro = profesional.rubro;
+            datos_nuevos.rubro = rubro;
+        }
+        if (descripcion && profesional.descripcion !== descripcion) {
+            update.descripcion = descripcion;
+            datos_anteriores.descripcion = profesional.descripcion;
+            datos_nuevos.descripcion = descripcion;
+        }
+        if (telefono && profesional.telefono !== telefono) {
+            update.telefono = telefono;
+            datos_anteriores.telefono = profesional.telefono;
+            datos_nuevos.telefono = telefono;
+        }
+        if (direccion && profesional.direccion !== direccion) {
+            update.direccion = direccion;
+            datos_anteriores.direccion = profesional.direccion;
+            datos_nuevos.direccion = direccion;
+        }
+        if (coordenadas && profesional.coordenadas !== coordenadas) {
+            update.coordenadas = coordenadas;
+            datos_anteriores.coordenadas = profesional.coordenadas;
+            datos_nuevos.coordenadas = coordenadas;
+        }
+
+        // Validación de campos
+        if (Object.keys(update).length === 0) {
+            return res.status(400).json({
+                ok: false,
+                message: 'No hay campos para actualizar'
+            });
+        }
+
+        Object.assign(profesional, update);
+        await profesional.save();
+
+        await createLogEvent({
+            actorId: userId,
+            accion: 'ACTUALIZACION',
+            entidad: 'Profesional',
+            objetoId: profesional._id,
+            detalles: `Actualización de perfil exitosa. Campos modificados: ${Object.keys(update).join(', ')}`,
+            datos: { // estructura de datos antes y despues de la actualización
+                datos_anteriores: datos_anteriores, 
+                datos_nuevos: datos_nuevos 
+            }
+        });
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Perfil actualizado exitosamente'
+        });
+    } catch (error) {
+        console.error('Error al actualizar el perfil profesional:', error);
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                ok: false,
+                message: 'Error de validación de Mongoose.',
+                details: error.errors
+            });
+        }
+        
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al actualizar el perfil profesional.'
+        });
+    }
+};

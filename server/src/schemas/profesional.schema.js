@@ -141,3 +141,4 @@ export const administrarHorariosSchema = z.object({
     }
 });
     
+export const actualizarPerfilProfesionalSchema = crearProfesionalSchema.partial();
