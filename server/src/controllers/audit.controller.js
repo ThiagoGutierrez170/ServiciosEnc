@@ -1,5 +1,5 @@
 import { AuditLog } from '../models/AuditLog.model.js';
-import { Usuario } from '../models/usuario.model.temp.js';
+import { Usuario } from '../models/Usuario.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 
 export const getAuditLogs = async (req, res) => {

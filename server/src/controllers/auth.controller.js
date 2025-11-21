@@ -1,4 +1,4 @@
-import { Usuario } from '../models/usuario.model.temp.js'; 
+import { Usuario } from '../models/Usuario.model.js'; 
 import bcrypt from 'bcryptjs';
 import { generateToken } from '../utils/jwt.js';
 import { generarCodigoVerificacion } from '../utils/verificacionCode.js';
