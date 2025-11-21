@@ -24,11 +24,13 @@ app.use(cors());
 import authRoutes from './src/routes/auth.routes.js';
 import usuarioRoutes from './src/routes/usuarios.routes.js';
 import auditRoutes from './src/routes/audit.routes.js';
+import profesionalRoutes from './src/routes/profresional.routes.js';
 
 //rutas de la aplicación
 app.use("/api/auth", authRoutes);
 app.use("/api/usuarios", usuarioRoutes);
 app.use("/api/audit", auditRoutes);
+app.use("/api/profesionales", profesionalRoutes);
 
 
 // Ruta de prueba (ruta raíz)

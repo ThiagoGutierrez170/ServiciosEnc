@@ -46,7 +46,7 @@ export const editarUsuario = async (req, res) => {
         }
 
         //verificar si la fecha de nacimiento es valida
-        if (!validarFechaNacimiento(fechaNacimiento)) {
+        if (fechaNacimiento && !validarFechaNacimiento(fechaNacimiento)) {
             return res.status(400).json({
                 ok: false,
                 message: 'La fecha de nacimiento no es valida'
