@@ -1,5 +1,5 @@
 import { Profesional } from '../models/Profesional.model.js';
-import { Usuario } from '../models/usuario.model.js';
+import { Usuario } from '../models/usuario.model.temp.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 
 export const crearProfesional = async (req, res) => {

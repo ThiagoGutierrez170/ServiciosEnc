@@ -1,4 +1,4 @@
-import { Usuario } from '../models/usuario.model.js';
+import { Usuario } from '../models/usuario.model.temp.js';
 import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
