@@ -3,12 +3,12 @@ import mongoose, { Schema, model } from 'mongoose';
 const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/; //formato de hora 24h
 
 const IntervaloSchema = new Schema({
-    inicio:{
+    apertura:{
         type: String,
         required: [true, 'El inicio es obligatorio'],
         match: [timeRegex, 'El inicio debe ser un formato de hora 24h'],
     },
-    fin:{
+    cierre:{
         type: String,
         required: [true, 'El fin es obligatorio'],
         match: [timeRegex, 'El fin debe ser un formato de hora 24h'],
@@ -32,6 +32,14 @@ const DiaHorarioSchema = new Schema({
         default: [],
     }
 }, { _id: false });
+
+DiaHorarioSchema.pre('validate', function(next) {
+    // Si el estado es 'Cerrado' o '24h', se ignora/limpia el array de intervalos.
+    if (this.estado !== 'Abierto') {
+        this.intervalos = [];
+    }
+    next();
+});
 
 const ValoracionesSchema = new Schema({
     usuarioId: { //id del usuario que valora
