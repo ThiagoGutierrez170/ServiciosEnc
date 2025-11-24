@@ -24,7 +24,7 @@ const DiaHorarioSchema = new Schema({
     },
     estado: {
         type: String,
-        enum: ['Cerrado', 'Abierto', '24h'],
+        enum: ['Cerrado', 'Abierto',],
         default: 'Cerrado',
     },
     intervalos: {
@@ -34,7 +34,7 @@ const DiaHorarioSchema = new Schema({
 }, { _id: false });
 
 DiaHorarioSchema.pre('validate', function(next) {
-    // Si el estado es 'Cerrado' o '24h', se ignora/limpia el array de intervalos.
+    // Si el estado es 'Cerrado', se ignora/limpia el array de intervalos.
     if (this.estado !== 'Abierto') {
         this.intervalos = [];
     }

@@ -70,10 +70,10 @@ export const crearProfesionalSchema = z.object({
 const IntervaloSchema = z.object({
     apertura: 
         z.string()
-            .regex(timeFormatRegex, 'L debe ser un formato de hora 24h'),
+            .regex(timeFormatRegex, 'El inicio debe ser un formato de 24hs'),
     cierre:
         z.string()
-            .regex(timeFormatRegex, 'El fin debe ser un formato de hora 24h'),
+            .regex(timeFormatRegex, 'El fin debe ser un formato de 24hs'),
 });
 
 //horarios de un día
@@ -84,9 +84,9 @@ const DiaHorarioSchema = z.object({
             .min(0)
             .max(6),
     estado:
-        z.enum(['Cerrado', 'Abierto', '24h'], {
+        z.enum(['Cerrado', 'Abierto'], {
             required_error: 'El estado es obligatorio',
-            invalid_type_error: 'El estado deber ser: Cerrado, Abierto o 24h'
+            invalid_type_error: 'El estado deber ser: Cerrado o Abierto'
         }),
     intervalos:
         z.array(IntervaloSchema)
@@ -103,7 +103,7 @@ const DiaHorarioSchema = z.object({
                 path: ['intervalos']
             });
         }
-    //si el estado es Cerrado o 24h, no se requiere intervalos
+    //si el estado es Cerrado, no se requiere intervalos
     }
 });
 
@@ -113,9 +113,9 @@ export const administrarHorariosSchema = z.object({
         z.array(z.number().int().min(0, 'Día inválido (0-6)').max(6, 'Día inválido (0-6)'))
             .min(1, 'Debe seleccionar al menos un día para modificar.'),
     estado:
-        z.enum(['Cerrado', 'Abierto', '24h'], {
+        z.enum(['Cerrado', 'Abierto'], {
             required_error: 'El estado es obligatorio',
-            invalid_type_error: 'El estado debe ser: Cerrado, Abierto o 24h'
+            invalid_type_error: 'El estado debe ser: Cerrado o Abierto'
         }),
     intervalos:
         z.array(IntervaloSchema)
@@ -130,7 +130,7 @@ export const administrarHorariosSchema = z.object({
             path: ['intervalos']
         });
     }
-    // Si el estado es Cerrado o 24h, NO se permiten intervalos
+    // Si el estado es Cerrado, NO se permiten intervalos
     // Nota: Gracias al .default([]), data.intervalos siempre será un array aquí.
     if (data.estado !== 'Abierto' && data.intervalos.length > 0) {
         ctx.addIssue({
