@@ -336,6 +336,7 @@ export const actualizarEmail = async (req, res) => {
         usuario.email = newEmail;
         usuario.codigoVerificacion = codigoVerificacion;
         usuario.codigoVerificacionExpires = expiraEn;
+        usuario.verificado = false;
         usuario.estado = 'pendiente_validacion';
 
         await usuario.save();
