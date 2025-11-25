@@ -30,7 +30,7 @@ export const getUsuarioPerfil = async (req, res) => {
 
 export const editarUsuario = async (req, res) => {
     //campos permitidos para actualizar
-    const { nombre, apellido, fechaNacimiento, } = req.body;
+    const { nombre, apellido, telefono, fechaNacimiento, } = req.body;
 
     const userId = req.userId;
     const update = {}; 
@@ -63,6 +63,12 @@ export const editarUsuario = async (req, res) => {
             update.apellido = apellido;
             datos_anteriores.apellido = usuario.apellido;
             datos_nuevos.apellido = apellido;
+        }
+
+        if (telefono && usuario.telefono !== telefono) {
+            update.telefono = telefono;
+            datos_anteriores.telefono = usuario.telefono;
+            datos_nuevos.telefono = telefono;
         }
         
         if (fechaNacimiento && new Date(usuario.fechaNacimiento).toISOString().split('T')[0] !== fechaNacimiento) {

@@ -18,6 +18,13 @@ export const editarUsuarioSchema = z.object({
         .min(3, { message: 'El apellido debe tener al menos 3 caracteres' })
         .max(50, { message: 'El apellido no debe exceder los 50 caracteres' })
         .optional(),
+    telefono:
+        z.string({
+            required_error: 'El telefono es obligatorio'
+        })
+        .min(10, {message: 'El telefono debe tener al menos 10 caracteres'})
+        .max(10, {message: 'El telefono no debe exceder los 10 caracteres'})
+        .optional(),
 
 }).refine((data) => {
     return data.nombre !== undefined || data.apellido !== undefined;

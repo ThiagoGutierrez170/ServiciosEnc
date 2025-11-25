@@ -12,10 +12,10 @@ const MAX_VERIFICATION_ATTEMPTS = parseInt(process.env.MAX_VERIFICATION_ATTEMPTS
 export const register = async (req, res) => {
     try {
         //traer datos de la peticion
-        const { nombre, apellido, email, password, fechaNacimiento } = req.body;
+        const { nombre, apellido, telefono, email, password, fechaNacimiento } = req.body;
 
         //verificar si todos los datos entan presentes
-        if (!nombre || !apellido || !email || !password || !fechaNacimiento) {
+        if (!nombre || !apellido || !telefono || !email || !password || !fechaNacimiento) {
             return res.status(400).json({
                 ok: false,
                 message: 'Datos requeridos no enviados'
@@ -64,6 +64,7 @@ export const register = async (req, res) => {
         const nuevoUsuario = new Usuario({
             nombre,
             apellido,
+            telefono,
             email,
             password, 
             fechaNacimiento,
@@ -99,12 +100,6 @@ export const register = async (req, res) => {
         return res.status(201).json({ 
             ok: true, 
             message: 'Usuario creado exitosamente',
-            /*data: {
-                token: token,
-                usuario: nuevoUsuario._id,
-                rol: nuevoUsuario.rol, 
-                email: nuevoUsuario.email
-            }*/
         });
 
     } catch (error) {

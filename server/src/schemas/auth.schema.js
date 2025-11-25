@@ -16,6 +16,12 @@ export const registerSchema = z.object({ //nombre, apellido, email, password, fe
         })
         .min(3, {message: 'El apellido debe tener al menos 3 caracteres'})
         .max(50, {message: 'El apellido no debe exceder los 50 caracteres'}),
+    telefono:
+        z.string({
+            required_error: 'El telefono es obligatorio'
+        })
+        .min(10, {message: 'El telefono debe tener al menos 10 caracteres'})
+        .max(10, {message: 'El telefono no debe exceder los 10 caracteres'}),
     email:
         z.string({
             required_error: 'El email es obligatorio'
