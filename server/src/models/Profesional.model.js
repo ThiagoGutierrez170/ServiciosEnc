@@ -24,7 +24,7 @@ const DiaHorarioSchema = new Schema({
     },
     estado: {
         type: String,
-        enum: ['Cerrado', 'Abierto', '24h'],
+        enum: ['Cerrado', 'Abierto',],
         default: 'Cerrado',
     },
     intervalos: {
@@ -34,7 +34,7 @@ const DiaHorarioSchema = new Schema({
 }, { _id: false });
 
 DiaHorarioSchema.pre('validate', function(next) {
-    // Si el estado es 'Cerrado' o '24h', se ignora/limpia el array de intervalos.
+    // Si el estado es 'Cerrado', se ignora/limpia el array de intervalos.
     if (this.estado !== 'Abierto') {
         this.intervalos = [];
     }
@@ -122,27 +122,6 @@ const ProfesionalSchema = new Schema({
     },
     valoraciones: [ValoracionesSchema],
 }, {timestamps: true});
-/*
-const ReservaSchema = new Schema({
-    nombreCliente: {
-        type: String,
-        required: [true, 'El nombre del cliente es obligatorio'],
-        trim: true,
-    },
-    fechaReserva: {
-        type: Date,
-        required: [true, 'La fecha de reserva es obligatoria'],
-    },
-    inicio: {
-        type: String,
-        required: [true, 'El inicio es obligatorio'],
-    },
-    fin: {
-        type: String,
-        required: [true, 'El fin es obligatorio'],
-    },
-}, {timestamps: true});
-*/
 
 export const Profesional = model('Profesional', ProfesionalSchema);
 

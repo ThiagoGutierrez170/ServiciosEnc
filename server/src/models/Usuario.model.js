@@ -67,6 +67,7 @@ const UsuarioSchema = new Schema({
     telefono: {
         type: String,
         trim: true,
+        required: [true, 'El telefono es obligatorio'],
     },
     fechaNacimiento: {
         type: Date,
