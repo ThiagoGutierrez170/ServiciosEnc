@@ -23,7 +23,7 @@ const coordenadasSchema = z.object({
             z.number(). min(-90).max(90, {message: 'La latitud debe estar entre -90 y 90'}),
         ]).optional(),
 }).optional().superRefine((data, ctx) => {
-    if (data && data.coordenadas && data.coordenadas.length !== 2) {
+    if (data && data.coordenadas && data.coordenadas.length === 2) {
         const [lon, lat] = data.coordenadas;
         const MIN_LON = -55.95;
         const MAX_LON = -55.75;

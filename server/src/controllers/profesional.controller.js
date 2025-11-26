@@ -269,7 +269,7 @@ export const getPerfilProfesional = async (req, res) => {
             });
         }
 
-        const profesional = await Profesional.findOne({ usuarioId: userId }).select('-horarios');// no traer horarios
+        const profesional = await Profesional.findOne({ usuarioId: userId });
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
@@ -381,6 +381,73 @@ export const actualizarPerfilProfesional = async (req, res) => {
         return res.status(500).json({
             ok: false,
             message: 'Error interno del servidor al actualizar el perfil profesional.'
+        });
+    }
+};
+
+//listado de profesionales
+export const listarProfesionales = async (req, res) => {
+    try {
+        const desde = Number(req.query.desde) || 0;
+        const limite = Number(req.query.limite) || 10;
+
+        const { rubro } = req.query;
+        let filtro = { estado: 'activo'};
+
+        if (rubro) {
+            filtro.rubro = rubro;
+        }
+
+        const [profesionales, total] = await Promise.all([
+            Profesional.find(filtro)
+                .populate('usuarioId', 'nombre apellido')
+                .skip(desde)
+                .limit(limite),
+                Profesional.countDocuments(filtro)
+        ]);
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Listado de profesionales exitosamente',
+            data: {
+                profesionales,
+                total,
+                desde,
+                limite
+            }
+        });
+    } catch (error) {
+        console.error('Error al listar profesionales:', error);
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al listar profesionales.'
+        });
+    }
+};
+
+//visualizar perfil profesional (para los usuarios que busquen contratar)
+export const visualizarProfesional = async (req, res) => {
+    try {
+        const profesionalId = req.params.id;
+
+        const profesional = await Profesional.findById(profesionalId).select('-horarios');// no traer horarios, se usara la funcion de administrar horarios aparte
+        if (!profesional) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Perfil profesional no encontrado o no existe'
+            });
+        }
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Perfil profesional obtenido exitosamente',
+            perfil: profesional
+        });
+    } catch (error) {
+        console.error('Error al obtener el perfil profesional:', error);
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al obtener el perfil profesional.'
         });
     }
 };
