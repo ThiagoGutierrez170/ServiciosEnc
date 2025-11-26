@@ -122,27 +122,6 @@ const ProfesionalSchema = new Schema({
     },
     valoraciones: [ValoracionesSchema],
 }, {timestamps: true});
-/*
-const ReservaSchema = new Schema({
-    nombreCliente: {
-        type: String,
-        required: [true, 'El nombre del cliente es obligatorio'],
-        trim: true,
-    },
-    fechaReserva: {
-        type: Date,
-        required: [true, 'La fecha de reserva es obligatoria'],
-    },
-    inicio: {
-        type: String,
-        required: [true, 'El inicio es obligatorio'],
-    },
-    fin: {
-        type: String,
-        required: [true, 'El fin es obligatorio'],
-    },
-}, {timestamps: true});
-*/
 
 export const Profesional = model('Profesional', ProfesionalSchema);
 
