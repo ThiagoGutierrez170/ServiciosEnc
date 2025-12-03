@@ -30,4 +30,4 @@ const ReportesSchema = new Schema({
     },
 }, {timestamps: true});
 
-export const Reportes = model('Reporte', ReportesSchema);
+export const Reporte = model('Reporte', ReportesSchema);
