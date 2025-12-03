@@ -47,16 +47,6 @@ export const register = async (req, res) => {
             });
         }
 
-        /*
-        //verificar si la contraseña es valida con parametros extra
-        if (password.length < 8 || !/[A-Z]/.test(password) || !/\d/.test(password)) {
-            return res.status(400).json({
-                ok: false,
-                message: 'La contraseña debe tener al menos 8 caracteres, incluyendo una letra mayúscula y un número.'
-            });
-        }
-        */
-
         //generar codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(email);
 
@@ -184,6 +174,44 @@ export const login = async (req, res) => {
                 ok: false,
                 message: 'La contraseña o el usuario son incorrectos'
             });
+        }
+
+        let infoSancion = null;
+
+        if (usuario.estado === 'bloqueado_permanente') {
+            infoSancion = {
+                activo: true,
+                tipo: 'permanente',
+                message: 'el usuario está bloqueada permanentemente'
+            }
+        } else if (usuario.estado === 'bloqueado_temporal' && usuario.fechaDesbloqueo) {
+            const ahora = new Date();
+            if (usuario.fechaDesbloqueo > ahora) {
+                infoSancion = {
+                    activo: true,
+                    tipo: 'temporal',
+                    fechaFin: usuario.fechaDesbloqueo,
+                    message: `Tu cuenta está restringida hasta el ${usuario.fechaDesbloqueo.toLocaleString()}.`
+                };
+            } else {
+                usuario.estado = 'activo';
+                usuario.fechaDesbloqueo = null;
+                await usuario.save();
+
+                infoSancion = {
+                    activo: false,
+                    tipo: 'desbloqueado_recientemente',
+                    message: 'El tiempo de tu sanción ha finalizado.'
+                };
+
+                await createLogEvent({
+                    actorId: usuario._id,
+                    accion: 'SEGURIDAD',
+                    entidad: 'Usuario',
+                    objetoId: usuario._id,
+                    detalles: 'Usuario desbloqueado recientemente',
+                });
+            };
         }
 
         usuario.loginAttempts = 0; // Resetear el contador de intentos fallidos
