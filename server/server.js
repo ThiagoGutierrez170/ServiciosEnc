@@ -26,6 +26,7 @@ import usuarioRoutes from './src/routes/usuarios.routes.js';
 import auditRoutes from './src/routes/audit.routes.js';
 import profesionalRoutes from './src/routes/profresional.routes.js';
 import serviciosRoutes from './src/routes/servicios.routes.js';
+import reportesRoutes from './src/routes/reportes.routes.js';
 
 //rutas de la aplicación
 app.use("/api/auth", authRoutes);
@@ -33,6 +34,7 @@ app.use("/api/usuarios", usuarioRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/profesionales", profesionalRoutes);
 app.use("/api/servicios", serviciosRoutes);
+app.use("/api/reportes", reportesRoutes);
 
 
 // Ruta de prueba (ruta raíz)
