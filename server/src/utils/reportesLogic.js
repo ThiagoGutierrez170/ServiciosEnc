@@ -143,3 +143,21 @@ export const procesarSanciones = async (reportedId) => {
     };
 }
 
+export const perdonarBanderasRecientes = (usuario) => {
+    const hace30Dias = new Date();
+    hace30Dias.setDate(hace30Dias.getDate() - 30);
+    
+    let contadorPerdonadas = 0;
+
+    if (usuario.banderas && usuario.banderas.length > 0) {
+        usuario.banderas.forEach(bandera => {
+            // Si está activa y fue creada en los últimos 30 días
+            if (bandera.estado === 'activa' && bandera.createdAt >= hace30Dias) {
+                bandera.estado = 'perdonada';
+                contadorPerdonadas++;
+            }
+        });
+    }
+    
+    return contadorPerdonadas; // Retorna cuántas se perdonaron para el log
+};
