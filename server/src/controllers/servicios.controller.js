@@ -100,7 +100,7 @@ export const crearServicio = async (req, res) => {
         }
 
         if (profesional.estado !== 'activo') {
-            return res.status(400).json({
+            return res.status(422).json({
                 ok: false,
                 message: 'El profesional no está activo o se encuentra bloqueado temporalmente.'
             });
@@ -462,7 +462,7 @@ export const responderServicio = async (req, res) => {
             accion: 'ACTUALIZACION',
             entidad: 'Servicio',
             objetoId: idServicio,
-            detalles: 'Servicio aceptado exitosamente',
+            detalles: `El servicio ha sido ${accion === 'aceptada' ? 'aceptado' : 'rechazado'} exitosamente.`,
             datos: {
                 estado: servicio.estado,
             }
@@ -470,7 +470,8 @@ export const responderServicio = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: 'Servicio aceptado exitosamente',
+            // el serviocio ha sido variable exitosamente
+            message: `El servicio ha sido ${accion === 'aceptada' ? 'aceptado' : 'rechazado'} exitosamente.`,
         });
     } catch (error) {
         console.error('Error al aceptar el servicio:', error);

@@ -42,6 +42,13 @@ export const crearReporte = async (req, res) => {
             });
         }
 
+        if (reporterId === reportedId) {
+            return res.status(400).json({
+                ok: false,
+                message: 'No puedes reportarte a ti mismo.'
+            });
+        }
+
         await validarReportes(reporterId, reportedId, servicioId);
 
         const nuevoReporte = new Reporte({
@@ -106,7 +113,7 @@ export const obtenerReportes = async (req, res) => {
         if (usuarioReporterId) filtro.usuarioReporterId = usuarioReporterId;
         if (usuarioReportedId) filtro.usuarioReportedId = usuarioReportedId;
 
-        const reportes = await Reportes.find(filtro)
+        const reportes = await Reporte.find(filtro)
             .populate('usuarioReporterId', 'nombre apellido email rol')
             .populate('usuarioReportedId', 'nombre apellido email rol')
             .populate('servicioId', 'descripcion fechaHoraServicio')
