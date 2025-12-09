@@ -231,6 +231,27 @@ export const obtenerServiciosProfesional = async (req, res) => {
             });
         }
 
+        const ahora = new Date();
+
+        const serviciosVencidos = await Servicios.find({
+            profesionalId: profesional._id,
+            estado: 'aceptada',
+            fechaHoraServicio: { $lte: ahora } // Fecha menor o igual a ahora
+        }).populate('usuarioId', 'nombre apellido');
+
+        if (serviciosVencidos.length > 0) {
+            return res.status(200).json({
+                ok: true,
+                // Mensaje especial para el frontend
+                message: 'Tienes servicios pendientes de finalizar. Por favor, actualiza su estado.',
+                alertaVencidos: true, // Flag para que el front sepa que es una lista prioritaria
+                total: serviciosVencidos.length,
+                data: {
+                    servicios: serviciosVencidos
+                }
+            });
+        }
+
         const servicios = await Servicios.find({ 
             profesionalId: profesional._id, 
             estado: status 
@@ -332,11 +353,62 @@ export const obtenerServiciosUsuario = async (req, res) => {
             });
         }
 
+        const serviciosFinalizados = await Servicios.find({
+            usuarioId: userId,
+            estado: 'finalizada'
+        });
+
+        if (serviciosFinalizados.length > 0) {
+            const serviciosSinValorar = [];
+
+            // Para cada servicio finalizado, se verifica si el profesional ya tiene la valoración
+            for (const servicio of serviciosFinalizados) {
+                const profesional = await Profesional.findById(servicio.profesionalId).select('valoraciones');
+                
+                if (profesional) {
+                    // Verificamos si existe una valoración para este servicioId específico
+                    const yaValoro = profesional.valoraciones.some(v => v.servicioId.toString() === servicio._id.toString());
+                    
+                    if (!yaValoro) {
+                        serviciosSinValorar.push(servicio);
+                    }
+                }
+            }
+
+            // Si se ecuentra servicios sin valorar, se traen como prioridad
+            if (serviciosSinValorar.length > 0) {
+                // Poblamos los datos del profesional antes de enviar
+                await Servicios.populate(serviciosSinValorar, {
+                    path: 'profesionalId',
+                    populate: {
+                        path: 'usuarioId',
+                        select: 'nombre apellido email'
+                    }
+                });
+
+                return res.status(200).json({
+                    ok: true,
+                    message: 'Tienes servicios finalizados pendientes de valoración.',
+                    alertaValoracion: true, // Flag para el frontend
+                    total: serviciosSinValorar.length,
+                    data: {
+                        servicios: serviciosSinValorar
+                    }
+                });
+            }
+        }
+
         const servicios = await Servicios.find({ 
             usuarioId: userId, 
             estado: status 
         })
-        .populate('profesionalId', 'nombre apellido');
+        .populate({
+            path: 'profesionalId', 
+            populate: {
+                path: 'usuarioId', 
+                select: 'nombre apellido email' 
+            }
+        });
 
         if (servicios.length === 0) {
             return res.status(404).json({
@@ -368,7 +440,13 @@ export const traerServicioPorUsuario = async (req, res) => {
         const userId = req.userId;
         const { idServicio } = req.params;
         const servicio = await Servicios.findById(idServicio)
-            .populate('profesionalId', 'nombre apellido');
+            .populate({
+                path: 'profesionalId', 
+                populate: {
+                    path: 'usuarioId', 
+                    select: 'nombre apellido email' 
+                }
+            });
         
         if (!servicio) {
             return res.status(404).json({
