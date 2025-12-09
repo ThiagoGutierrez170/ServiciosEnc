@@ -401,6 +401,8 @@ export const listarProfesionales = async (req, res) => {
         const [profesionales, total] = await Promise.all([
             Profesional.find(filtro)
                 .populate('usuarioId', 'nombre apellido')
+                // limpiar campos no necesarios para mostrar en la lista
+                .select('-horarios -valoraciones -descripcion') 
                 .skip(desde)
                 .limit(limite),
                 Profesional.countDocuments(filtro)
@@ -430,7 +432,7 @@ export const visualizarProfesional = async (req, res) => {
     try {
         const profesionalId = req.params.id;
 
-        const profesional = await Profesional.findById(profesionalId).select('-horarios');// no traer horarios, se usara la funcion de administrar horarios aparte
+        const profesional = await Profesional.findById(profesionalId).select('-horarios -valoraciones');// no traer horarios, se usara la funcion de administrar horarios aparte
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
