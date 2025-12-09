@@ -6,8 +6,10 @@ const BanderasSchema = new Schema({
         type: String,
         required: [true, 'El motivo es obligatorio'],
     },
-    expiresAt: {
-        type: Date,
+    estado: {
+        type: String,
+        enum: ['activa', 'desactiva', 'perdonada'],
+        default: 'activa',
         required: true,
     }
 }, {timestamps: true});
@@ -123,6 +125,3 @@ UsuarioSchema.pre('save', async function(next) {
 });
 
 export const Usuario = model('Usuario', UsuarioSchema);
-
-
-

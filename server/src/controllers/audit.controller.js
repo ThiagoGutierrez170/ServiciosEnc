@@ -1,6 +1,7 @@
 import { AuditLog } from '../models/AuditLog.model.js';
 import { Usuario } from '../models/Usuario.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
+import { perdonarBanderasRecientes } from '../utils/reportesLogic.js';
 
 export const getAuditLogs = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
@@ -153,33 +154,33 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             })
         }
 
-        const update = { estado };
-        const datos_anteriores = { estado: usuario.estado, fechaDesbloqueo: usuario.fechaDesbloqueo || null}
-        const datos_nuevos = { estado };
+        const datosAnteriores = { estado: usuario.estado, fechaDesbloqueo: usuario.fechaDesbloqueo || null}
+        usuario.estado = estado;
         let detallesLog = `Cambio de estado del usuario ${usuario.email} de '${usuario.estado}' a '${estado}'.`;
 
         if (estado === 'bloqueado_temporal') {
             const fechaDesbloqueo = new Date();
             fechaDesbloqueo.setDate(fechaDesbloqueo.getDate() + duracionDias);
 
-            update.fechaDesbloqueo = fechaDesbloqueo;
-            
-            //update.push = { banderas: { motivo: motivo } };
+            usuario.fechaDesbloqueo = fechaDesbloqueo;
 
             datos_nuevos.motivo = motivo;
             datos_nuevos.duracionDias = duracionDias;
             detallesLog += ` Motivo: ${motivo}. Duración: ${fechaDesbloqueo.toISOString().split('T')[0]}.`;
+
         } else if (estado === 'bloqueado_permanente') {
-            update.fechaDesbloqueo = null;
+            usuario.fechaDesbloqueo = null;
             datos_nuevos.motivo = motivo;
             detallesLog += ` Motivo: ${motivo}.`;
+
         } else if (estado === 'activo') {
-            update.fechaDesbloqueo = null;
-            detallesLog += ` Usuario desbloqueado.`;
+            usuario.fechaDesbloqueo = null;
+            const perdonadas = perdonarBanderasRecientes(usuario);
+            detallesLog += ` Usuario desbloqueado manualmente. Se perdonaron ${perdonadas} banderas recientes.`;
         }
 
         //actualizar usuario
-        await Usuario.findByIdAndUpdate(targetUserId, update, { new: true });
+        await usuario.save();
 
         await createLogEvent({
             actorId: adminId,
@@ -188,8 +189,11 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             objetoId: targetUserId,
             detalles: detallesLog,
             datos:{
-                datos_anteriores: datos_anteriores,
-                datos_nuevos: datos_nuevos
+                datos_anteriores: datosAnteriores,
+                datos_nuevos: {
+                    estado: usuario.estado,
+                    fechaDesbloqueo: usuario.fechaDesbloqueo
+                }
             }
         });
 
@@ -330,20 +334,19 @@ export const responderApelacion = async (req, res) => {
         }
 
         apelacion.estado = nuevoEstado;
-        apelacion.comentarioAdmin = comentarioAdmin;
+        //apelacion.comentarioAdmin = comentarioAdmin;
 
         let LogDetalles = `Apelación ${apelacionId} del usuario ${usuario.email}. `;
 
         if (nuevoEstado === 'aceptada') {
-            if (usuario.estado !== 'activo') {
-                usuario.estado = 'activo';
-                usuario.fechaDesbloqueo = null;
-                LogDetalles += `Se cambió el estado a 'activo' y se desbloqueó la cuenta.`;
-            } else {
-                LogDetalles += `Ya estaba activo.`;
-            }
+            usuario.estado = 'activo';
+            usuario.fechaDesbloqueo = null;
+            const perdonadas = perdonarBanderasRecientes(usuario);
+            LogDetalles += `Cuenta desbloqueada. Se perdonaron ${perdonadas} banderas recientes.`;
+        } else {
+            LogDetalles += `Solicitud rechazada por el administrador. Motivo: ${comentarioAdmin}`;
         }
-        // si se rechaza, no se hace cambios
+        
         await usuario.save();
         
         await createLogEvent({
@@ -354,8 +357,8 @@ export const responderApelacion = async (req, res) => {
             detalles: LogDetalles,
             datos: {
                 apelacionId,
-                estado: apelacion.estado,
-                comentario: apelacion.comentario
+                estadoNuevo: nuevoEstado,
+                comentarioAdmin
             }
         });
 
@@ -371,7 +374,3 @@ export const responderApelacion = async (req, res) => {
         });
     }
 };
-
-
-
-       

@@ -42,8 +42,7 @@ export const crearServicioSchema = z.object({
         z.string({
             required_error: 'El ID del profesional es obligatorio',
         })
-            .regex(objectIdRegex, 'El ID del profesional debe ser un objectId')
-            .describe('El ID del profesional'),
+            .regex(objectIdRegex, 'El ID del profesional debe ser un objectId'),
     descripcion:
         z.string({
             required_error: 'La descripción es obligatoria',

@@ -100,7 +100,7 @@ export const crearServicio = async (req, res) => {
         }
 
         if (profesional.estado !== 'activo') {
-            return res.status(400).json({
+            return res.status(422).json({
                 ok: false,
                 message: 'El profesional no está activo o se encuentra bloqueado temporalmente.'
             });
@@ -231,6 +231,27 @@ export const obtenerServiciosProfesional = async (req, res) => {
             });
         }
 
+        const ahora = new Date();
+
+        const serviciosVencidos = await Servicios.find({
+            profesionalId: profesional._id,
+            estado: 'aceptada',
+            fechaHoraServicio: { $lte: ahora } // Fecha menor o igual a ahora
+        }).populate('usuarioId', 'nombre apellido');
+
+        if (serviciosVencidos.length > 0) {
+            return res.status(200).json({
+                ok: true,
+                // Mensaje especial para el frontend
+                message: 'Tienes servicios pendientes de finalizar. Por favor, actualiza su estado.',
+                alertaVencidos: true, // Flag para que el front sepa que es una lista prioritaria
+                total: serviciosVencidos.length,
+                data: {
+                    servicios: serviciosVencidos
+                }
+            });
+        }
+
         const servicios = await Servicios.find({ 
             profesionalId: profesional._id, 
             estado: status 
@@ -332,11 +353,62 @@ export const obtenerServiciosUsuario = async (req, res) => {
             });
         }
 
+        const serviciosFinalizados = await Servicios.find({
+            usuarioId: userId,
+            estado: 'finalizada'
+        });
+
+        if (serviciosFinalizados.length > 0) {
+            const serviciosSinValorar = [];
+
+            // Para cada servicio finalizado, se verifica si el profesional ya tiene la valoración
+            for (const servicio of serviciosFinalizados) {
+                const profesional = await Profesional.findById(servicio.profesionalId).select('valoraciones');
+                
+                if (profesional) {
+                    // Verificamos si existe una valoración para este servicioId específico
+                    const yaValoro = profesional.valoraciones.some(v => v.servicioId.toString() === servicio._id.toString());
+                    
+                    if (!yaValoro) {
+                        serviciosSinValorar.push(servicio);
+                    }
+                }
+            }
+
+            // Si se ecuentra servicios sin valorar, se traen como prioridad
+            if (serviciosSinValorar.length > 0) {
+                // Poblamos los datos del profesional antes de enviar
+                await Servicios.populate(serviciosSinValorar, {
+                    path: 'profesionalId',
+                    populate: {
+                        path: 'usuarioId',
+                        select: 'nombre apellido email'
+                    }
+                });
+
+                return res.status(200).json({
+                    ok: true,
+                    message: 'Tienes servicios finalizados pendientes de valoración.',
+                    alertaValoracion: true, // Flag para el frontend
+                    total: serviciosSinValorar.length,
+                    data: {
+                        servicios: serviciosSinValorar
+                    }
+                });
+            }
+        }
+
         const servicios = await Servicios.find({ 
             usuarioId: userId, 
             estado: status 
         })
-        .populate('profesionalId', 'nombre apellido');
+        .populate({
+            path: 'profesionalId', 
+            populate: {
+                path: 'usuarioId', 
+                select: 'nombre apellido email' 
+            }
+        });
 
         if (servicios.length === 0) {
             return res.status(404).json({
@@ -368,7 +440,13 @@ export const traerServicioPorUsuario = async (req, res) => {
         const userId = req.userId;
         const { idServicio } = req.params;
         const servicio = await Servicios.findById(idServicio)
-            .populate('profesionalId', 'nombre apellido');
+            .populate({
+                path: 'profesionalId', 
+                populate: {
+                    path: 'usuarioId', 
+                    select: 'nombre apellido email' 
+                }
+            });
         
         if (!servicio) {
             return res.status(404).json({
@@ -462,7 +540,7 @@ export const responderServicio = async (req, res) => {
             accion: 'ACTUALIZACION',
             entidad: 'Servicio',
             objetoId: idServicio,
-            detalles: 'Servicio aceptado exitosamente',
+            detalles: `El servicio ha sido ${accion === 'aceptada' ? 'aceptado' : 'rechazado'} exitosamente.`,
             datos: {
                 estado: servicio.estado,
             }
@@ -470,7 +548,8 @@ export const responderServicio = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: 'Servicio aceptado exitosamente',
+            // el serviocio ha sido variable exitosamente
+            message: `El servicio ha sido ${accion === 'aceptada' ? 'aceptado' : 'rechazado'} exitosamente.`,
         });
     } catch (error) {
         console.error('Error al aceptar el servicio:', error);
@@ -569,3 +648,86 @@ export const cancelarServicio = async (req, res) => {
     }
 };
 
+//finalizar el servicio por el profesional
+export const finalizarServicio = async (req, res) => {
+    try {
+        const userId = req.userId;
+        const { idServicio } = req.params;
+
+        const servicio = await Servicios.findById(idServicio);
+
+        if (!servicio) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Servicio no encontrado'
+            });
+        }
+
+        const profesional = await Profesional.findOne({ usuarioId: userId });
+        if (!profesional) {
+            return res.status(404).json({
+                ok: false,
+                message: 'No tienes un perfil de profesional para realizar esta acción.'
+            });
+        }
+
+        // verificar que el usuario sea el profesional asignado
+        if (servicio.profesionalId.toString() !== profesional._id.toString()) {
+            return res.status(403).json({
+               ok: false,
+               message: 'No tienes permiso para finalizar este servicio. Solo el profesional asignado puede hacerlo.'
+            });
+        }
+
+        if (servicio.estado !== 'aceptada') {
+            return res.status(400).json({
+                ok: false,
+                message: `No se puede finalizar el servicio, no está aceptado.`
+            });
+        }
+
+        const fechaServicio = new Date(servicio.fechaHoraServicio);
+        const ahora = new Date();
+
+        if (ahora < fechaServicio) {
+            return res.status(422).json({ 
+                ok: false,
+                message: 'No puedes finalizar el servicio antes de la hora programada.',
+                detalles: `Fecha servicio: ${fechaServicio.toLocaleString()}, Fecha actual: ${ahora.toLocaleString()}`
+            });
+        }
+        
+        servicio.estado = 'finalizada';
+        await servicio.save();
+
+        await createLogEvent({
+            actorId: userId,
+            accion: 'ACTUALIZACION',
+            entidad: 'Servicio',
+            objetoId: idServicio,
+            detalles: `Servicio finalizado por ${profesional._id}.`,
+            datos: {
+                estadoAnterior: 'aceptada', 
+                estadoNuevo: 'finalizada'
+            }
+        });
+
+        res.status(200).json({
+            ok: true,
+            message: 'Servicio finalizado exitosamente',
+        });
+    } catch (error) {
+        console.error('Error al finalizar el servicio:', error);
+        if (error.name === 'CastError') {
+            return res.status(400).json({
+                ok: false,
+                message: 'ID de servicio inválido.'
+            });
+        }
+
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al finalizar el servicio.'
+        });
+    }
+};

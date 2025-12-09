@@ -47,6 +47,11 @@ const ValoracionesSchema = new Schema({
         ref: 'Usuario',
         required: [true, 'El usuario es obligatorio'],
     },
+    servicioId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Servicios',
+        required: [true, 'El servicio asociado es obligatorio']
+    },
     calificacion: {
         type: Number,
         required: [true, 'La calificación es obligatoria'],
