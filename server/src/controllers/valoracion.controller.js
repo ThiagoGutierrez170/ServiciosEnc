@@ -2,9 +2,6 @@ import { Profesional } from '../models/Profesional.model.js';
 import { Servicios } from '../models/Servicio.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 
-
-
-
 //crear valoracion a un profesional
 export const crearValoracion = async (req, res) => {
     try {
