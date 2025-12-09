@@ -570,3 +570,86 @@ export const cancelarServicio = async (req, res) => {
     }
 };
 
+//finalizar el servicio por el profesional
+export const finalizarServicio = async (req, res) => {
+    try {
+        const userId = req.userId;
+        const { idServicio } = req.params;
+
+        const servicio = await Servicios.findById(idServicio);
+
+        if (!servicio) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Servicio no encontrado'
+            });
+        }
+
+        const profesional = await Profesional.findOne({ usuarioId: userId });
+        if (!profesional) {
+            return res.status(404).json({
+                ok: false,
+                message: 'No tienes un perfil de profesional para realizar esta acción.'
+            });
+        }
+
+        // verificar que el usuario sea el profesional asignado
+        if (servicio.profesionalId.toString() !== profesional._id.toString()) {
+            return res.status(403).json({
+               ok: false,
+               message: 'No tienes permiso para finalizar este servicio. Solo el profesional asignado puede hacerlo.'
+            });
+        }
+
+        if (servicio.estado !== 'aceptada') {
+            return res.status(400).json({
+                ok: false,
+                message: `No se puede finalizar el servicio, no está aceptado.`
+            });
+        }
+
+        const fechaServicio = new Date(servicio.fechaHoraServicio);
+        const ahora = new Date();
+
+        if (ahora < fechaServicio) {
+            return res.status(422).json({ 
+                ok: false,
+                message: 'No puedes finalizar el servicio antes de la hora programada.',
+                detalles: `Fecha servicio: ${fechaServicio.toLocaleString()}, Fecha actual: ${ahora.toLocaleString()}`
+            });
+        }
+        
+        servicio.estado = 'finalizada';
+        await servicio.save();
+
+        await createLogEvent({
+            actorId: userId,
+            accion: 'ACTUALIZACION',
+            entidad: 'Servicio',
+            objetoId: idServicio,
+            detalles: `Servicio finalizado por ${profesional._id}.`,
+            datos: {
+                estadoAnterior: 'aceptada', 
+                estadoNuevo: 'finalizada'
+            }
+        });
+
+        res.status(200).json({
+            ok: true,
+            message: 'Servicio finalizado exitosamente',
+        });
+    } catch (error) {
+        console.error('Error al finalizar el servicio:', error);
+        if (error.name === 'CastError') {
+            return res.status(400).json({
+                ok: false,
+                message: 'ID de servicio inválido.'
+            });
+        }
+
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al finalizar el servicio.'
+        });
+    }
+};
