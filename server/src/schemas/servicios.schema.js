@@ -7,14 +7,17 @@ const MAX_LON = -55.75;
 const MIN_LAT = -27.35; 
 const MAX_LAT = -27.25; 
 
+const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
+const securityErrorMessage = "No se permiten caracteres especiales (<, >, comillas, llaves)";
+
 const coordenadasSchema = z.object({
     type: 
         z.literal('Point')
             .optional(),
     coordenadas:
         z.tuple([
-            z.number(). min(-180).max(180, {message: 'La longitud debe estar entre -180 y 180'}),
-            z.number(). min(-90).max(90, {message: 'La latitud debe estar entre -90 y 90'}),
+            z.number(). min(-180).max(180),
+            z.number(). min(-90).max(90),
         ]).optional(),
 }).optional().superRefine((data, ctx) => {
     if (data && data.coordenadas && data.coordenadas.length === 2) {
@@ -22,20 +25,12 @@ const coordenadasSchema = z.object({
         if (lon < MIN_LON || lon > MAX_LON || lat < MIN_LAT || lat > MAX_LAT) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: 'La longitud y la latitud deben estar entre -180 y 180',
+                message: 'La ubicación seleccionada está fuera del área de cobertura permitida.',
                 path: ['coordenadas']
             });
         }
     }
 });
-
-const ESTADOS_SERVICIO = [
-    'pendiente',
-    'aceptada',
-    'finalizada',
-    'rechazada',
-    'cancelado',
-];
 
 export const crearServicioSchema = z.object({
     profesionalId:
@@ -49,7 +44,8 @@ export const crearServicioSchema = z.object({
         })
             .min(50, {message: 'La descripción debe tener al menos 50 caracteres'})
             .max(500, {message: 'La descripción no puede superar los 500 caracteres'})
-            .describe('Descripción del servicio solicitado'),
+            .describe('Descripción del servicio solicitado')
+            .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
     clienteDireccion:
         z.string({
             required_error: 'La dirección del cliente es obligatoria',
@@ -57,21 +53,23 @@ export const crearServicioSchema = z.object({
             .min(20, {message: 'La dirección del cliente debe tener al menos 20 caracter'})
             .max(250, {message: 'La dirección del cliente no puede superar los 250 caracteres'})
             .describe('Dirección del cliente o del lugar donde se realizara el servicio')
+            .regex(noSpecialCharsRegex, { message: securityErrorMessage })
             .optional(),
     coordenadas: coordenadasSchema,
     
     fechaHoraServicio:
-        z.preprocess((data) => {
-            if (typeof data === 'string') {
-                const date = new Date(data);
-                return isNaN(date.getTime()) ? undefined : date;
-            }
-            return undefined
-        }, 
-        z.date({
-            required_error: 'La fecha y hora solicitada es obligatoria',
-            invalid_type_error: 'La fecha y hora solicitada debe ser una fecha válida',
-        }))
+        z.coerce.date({
+            required_error: "La fecha y hora es obligatoria",
+            invalid_type_error: "Formato de fecha inválido"
+        })
+        .refine((date) => {
+            // Lógica: La fecha debe ser al menos 1 hora mayor a "ahora"
+            const now = new Date();
+            const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000); 
+            return date >= oneHourLater;
+        }, {
+            message: "La fecha del servicio debe ser al menos 1 hora después del momento actual para dar tiempo al profesional."
+        }),
 });
 
 
@@ -90,5 +88,6 @@ export const cancelarServicioSchema = z.object({
         })
             .min(20, {message: 'El motivo de cancelación debe tener al menos 20 caracteres'})
             .max(500, {message: 'El motivo de cancelación no puede superar los 500 caracteres'})
-            .describe('Motivo de cancelación'),
+            .describe('Motivo de cancelación')
+            .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
 });

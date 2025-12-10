@@ -13,6 +13,9 @@ const rubrosDisponibles = [
 const telefonoRegex = /^\d{10}$/;
 const timeFormatRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;//formato de hora 24h
 
+const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
+const securityErrorMessage = "No se permiten caracteres especiales (<, >, comillas, llaves)";
+
 const coordenadasSchema = z.object({
     type: 
         z.literal('Point')
@@ -53,7 +56,8 @@ export const crearProfesionalSchema = z.object({
                 .max(500, {
                         message: 'La descripción no puede superar los 500 caracteres'
                 })
-                .trim(),
+                .trim()
+                .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
         telefono:
             z.string({invalid_type_error: 'El telefono no es válido'})
                 .trim()
@@ -62,7 +66,8 @@ export const crearProfesionalSchema = z.object({
             z.string()
                 .min(1, {message: 'La dirección debe tener al menos 1 caracter'})
                 .max(250, {message: 'La dirección no puede superar los 250 caracteres'})
-                .trim(),
+                .trim()
+                .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
         coordenadas: coordenadasSchema,
 });
 
@@ -74,37 +79,6 @@ const IntervaloSchema = z.object({
     cierre:
         z.string()
             .regex(timeFormatRegex, 'El fin debe ser un formato de 24hs'),
-});
-
-//horarios de un día
-const DiaHorarioSchema = z.object({
-    dia: 
-        z.number()
-            .int()
-            .min(0)
-            .max(6),
-    estado:
-        z.enum(['Cerrado', 'Abierto'], {
-            required_error: 'El estado es obligatorio',
-            invalid_type_error: 'El estado deber ser: Cerrado o Abierto'
-        }),
-    intervalos:
-        z.array(IntervaloSchema)
-            .default([])
-            .optional(),
-    
-}).superRefine((data, ctx) => {
-    //si esl estado es abierto, se requiere al menos un intervalo de apertura y cierre
-    if (data.estado === 'Abierto'){
-        if (!data.intervalos || data.intervalos.length === 0) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: 'Si el estado es "Abierto", se requiere al menos un intervalo de apertura y cierre.',
-                path: ['intervalos']
-            });
-        }
-    //si el estado es Cerrado, no se requiere intervalos
-    }
 });
 
 // Administración de horarios
