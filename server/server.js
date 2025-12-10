@@ -3,7 +3,8 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import morgan from "morgan"; 
-import conetDB from './config/Db.confing.js';
+import conetDB from './config/Db.config.js';
+import initAdmin from './config/initAdmin.config.js';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -48,10 +49,13 @@ app.get('/', (req, res) => {
 conetDB().then(async () => {
     console.log('Conexión exitosa a la base de datos.');
 
+    // Crear usuario administrador si no existe
+    await initAdmin();
+
     const PORT = process.env.PORT || 5000;
     app.listen(PORT, () => {
         console.log(`Servidor corriendo en el http://localhost:${PORT}`);
     });
 }).catch((error) => {
-    console.error('Error al conectar a la base de datos:', error.message);
+    console.error('Error al inicializar el administrador:', error);
 });
