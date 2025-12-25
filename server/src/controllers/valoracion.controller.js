@@ -1,4 +1,5 @@
 import { Profesional } from '../models/Profesional.model.js';
+import { Valoraciones } from '../models/Valoracion.model.js';
 import { Servicios } from '../models/Servicio.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 
@@ -53,26 +54,34 @@ export const crearValoracion = async (req, res) => {
             });
         }
 
-        const valoracionHecha = profesional.valoraciones.some(v => v.servicioId.toString() === servicioId);
-        if (valoracionHecha) {
-            return res.status(403).json({
-                ok: false,
-                message: 'Ya has valorado este servicio.'
+        if (servicio.valorado) {
+             return res.status(403).json({ 
+                ok: false, 
+                message: 'Ya has valorado este servicio.' 
             });
         }
 
-        profesional.valoraciones.push({
+        const nuevaValoracion = new Valoraciones({
             usuarioId: userId,
+            profesionalId: profesional._id,
             servicioId: servicioId,
             calificacion: Number(calificacion),
             comentario: comentario
         });
 
-        const totalCalificaciones = profesional.valoraciones.length;
-        const sumaCalificaciones = profesional.valoraciones.reduce((sum, v) => sum + v.calificacion, 0);
+        await nuevaValoracion.save();
 
-        profesional.valoracionPromedio = (sumaCalificaciones / totalCalificaciones).toFixed(1);
-        profesional.valoracionesTotales = totalCalificaciones;
+        servicio.valorado = true;
+        await servicio.save();
+
+        const totalActual = profesional.valoracionesTotales || 0;
+        const promedioActual = profesional.valoracionPromedio || 0;
+        const nuevaCalificacionVal = Number(calificacion);
+
+        const nuevoPromedio = ((promedioActual * totalActual) + nuevaCalificacionVal) / (totalActual + 1);
+
+        profesional.valoracionesTotales = totalActual + 1;
+        profesional.valoracionPromedio = parseFloat(nuevoPromedio.toFixed(1)); // Redondeo a 1 decimal
 
         await profesional.save();
 
@@ -80,8 +89,8 @@ export const crearValoracion = async (req, res) => {
             actorId: userId,
             accion: 'CREACION',
             entidad: 'valoracion',
-            objetoId: profesionalId,
-            detalles: `Nueva valoración de ${calificacion} estrellas para el profesional ${profesionalId}`,
+            objetoId: nuevaValoracion._id,
+            detalles: `Nueva valoración de ${calificacion} estrellas para el profesional ${profesional._id}`,
             datos: {
                 servicioId,
                 calificacion,
@@ -101,20 +110,15 @@ export const crearValoracion = async (req, res) => {
     }
 };
 
-/*
 export const obtenerValoraciones = async (req, res) => {
     try {
         const profesionalId = req.params.id;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 5;
+        const skip = (page - 1) * limit;
 
-        const profesional = await Profesional.findById(profesionalId)
-            .select('valoraciones')
-            .populate({
-                path: 'valoraciones.usuarioId',
-                select: 'nombre apellido'
-            })
-            
+        const profesional = await Profesional.findById(profesionalId).select('_id');
+        
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
@@ -122,20 +126,26 @@ export const obtenerValoraciones = async (req, res) => {
             });
         }
 
-        const valoracionesOrdenadas = profesional.valoraciones.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        const [valoraciones, total] = await Promise.all([
+            Valoraciones.find({ profesionalId: profesionalId })
+                .populate('usuarioId', 'nombre apellido') // Traer datos del autor
+                .sort({ createdAt: -1 }) // Ordenar por fecha descendente
+                .skip(skip)
+                .limit(limit),
+            
+            Valoraciones.countDocuments({ profesionalId: profesionalId })
+        ]);
 
-        const startIndex = (page - 1) * limit;
-        const endIndex = page * limit;
+        const totalPages = Math.ceil(total / limit);
 
-        const resultadosPagina = valoracionesOrdenadas.slice(startIndex, endIndex);
-        const totalPages = Math.ceil(valoracionesOrdenadas.length / limit);
+
 
         res.status(200).json({
             ok: true,
             message: 'Valoraciones obtenidas exitosamente',
             data: {
-                valoraciones: resultadosPagina,
-                total: valoracionesOrdenadas.length,
+                valoraciones,
+                total,
                 totalPages,
                 page,
                 limit
@@ -150,4 +160,3 @@ export const obtenerValoraciones = async (req, res) => {
         });
     }
 };
-*/
