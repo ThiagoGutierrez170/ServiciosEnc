@@ -17,6 +17,10 @@ const ServiciosSchema = new Schema({
         default: 'pendiente',
         required: true,
     },
+    valorado: {
+        type: Boolean,
+        default: false,
+    },
     descripcion: {
         type: String,
         required: [true, 'La descripción es obligatoria'],

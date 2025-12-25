@@ -57,18 +57,22 @@ export const crearServicioSchema = z.object({
             .optional(),
     coordenadas: coordenadasSchema,
     
-    fechaHoraServicio:
+    fechaHoraServicio: 
         z.coerce.date({
             required_error: "La fecha y hora es obligatoria",
             invalid_type_error: "Formato de fecha inválido"
         })
+        // Que no sea una fecha pasada
+        .refine((date) => date > new Date(), {
+            message: "La fecha y hora seleccionada no puede estar en el pasado.",
+        })
+        // Que tenga al menos 1 hora de margen de tiempo
         .refine((date) => {
-            // Lógica: La fecha debe ser al menos 1 hora mayor a "ahora"
             const now = new Date();
-            const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000); 
+            const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
             return date >= oneHourLater;
         }, {
-            message: "La fecha del servicio debe ser al menos 1 hora después del momento actual para dar tiempo al profesional."
+            message: "El servicio debe programarse con al menos 1 hora de antelación para notificar al profesional."
         }),
 });
 
