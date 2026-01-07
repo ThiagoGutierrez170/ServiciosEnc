@@ -48,7 +48,12 @@ export const procesarSanciones = async (reportedId) => {
         createdAt: { $gte: ultimos7Dias }
     }).sort({ createdAt: 1 });
 
-    if (reportesPendientes.length < 3) return null;
+    if (reportesPendientes.length < 3) {
+        return { 
+            tipo: 'conteo', 
+            mensaje: `Reporte recibido (${reportesPendientes.length}/3)` 
+        };
+    };
     
     //marcar los 3 reportes como procesados
     const reportesRevicion = reportesPendientes.slice(0, 3);
@@ -70,8 +75,10 @@ export const procesarSanciones = async (reportedId) => {
     usuario.estado = 'bloqueado_temporal';
     usuario.fechaDesbloqueo = fechaExpiracion;
 
+    //se guarda el bloqueo, la nueva bandera y la fecha de desbloqueo
     await usuario.save();
 
+    //se desactiva el profesional
     await Profesional.findOneAndUpdate(
         { usuarioId: reportedId },
         { estado: 'inactivo' }
@@ -80,9 +87,11 @@ export const procesarSanciones = async (reportedId) => {
     const ultimos30Dias = new Date();
     ultimos30Dias.setDate(ultimos30Dias.getDate() - 30);
 
+    //filtro de banderas creadas en los últimos 7 días y 30 días
     const banderasSemana = usuario.banderas.filter(bandera => bandera.createdAt >= ultimos7Dias);
     const banderasMes = usuario.banderas.filter(bandera => bandera.createdAt >= ultimos30Dias);
 
+    //condicion si tiene 3 banderas en 7 días
     if (banderasSemana.length >= 3) {
         usuario.estado = 'bloqueado_permanente';
         usuario.fechaDesbloqueo = null;
@@ -108,7 +117,8 @@ export const procesarSanciones = async (reportedId) => {
         }
     }
 
-    if (banderasMes.length >= 3) {
+    // si no tuvo banderas en los ultimos 7 dias, condicion si tiene 3 banderas en 30 días
+    if (banderasMes.length >= 2) {
         usuario.estado = 'bloqueado_temporal';
 
         const fechaDesbloqueo = new Date();
