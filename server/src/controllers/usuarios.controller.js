@@ -1,4 +1,6 @@
 import { Usuario } from '../models/Usuario.model.js';
+import { Servicios } from '../models/Servicio.model.js';
+import { Profesional } from '../models/Profesional.model.js';
 import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
@@ -212,13 +214,44 @@ export const cambiarPassword = async (req, res) => {
 export const eliminarUsuario = async (req, res) => {
     const userId = req.userId;
     try {
-        const usuario = await Usuario.findByIdAndDelete(userId);
+        const usuario = await Usuario.findById(userId);
         if (!usuario) {
             return res.status(404).json({
                 ok: false,
                 message: 'Usuario no encontrado'
             });
         }
+
+        const serviciosSolicitados = await Servicios.findOne({ usuarioId: userId });
+        if (serviciosSolicitados) {
+            return res.status(400).json({
+                ok: false,
+                message: 'No puedes eliminar un usuario que haya solicitado algún servicio.'
+            });
+        }
+
+        const perfilProfesional = await Profesional.findOne({ usuarioId: userId });
+        let datosPerfilProfesional = null;
+
+        if (perfilProfesional) {
+            const serviciosRealizados = await Servicios.findOne({ profesionalId: perfilProfesional._id });
+            if (serviciosRealizados) {
+                return res.status(400).json({
+                    ok: false,
+                    message: 'No puedes eliminar un usuario que haya realizado algún servicio.'
+                });
+            }
+            datosPerfilProfesional = {
+                detalle: "Eliminación de perfil profesional exitosa",
+                perfilProfesionalId: perfilProfesional._id,
+                rubro: perfilProfesional.rubro,
+                descripcion: perfilProfesional.descripcion,
+            };
+
+            await Profesional.findByIdAndDelete(perfilProfesional._id);
+        }
+
+        await Usuario.findByIdAndDelete(userId);
         
         //limpiar la cookie
         res.clearCookie('token');
@@ -228,13 +261,14 @@ export const eliminarUsuario = async (req, res) => {
             accion: 'ELIMINACION',
             entidad: 'Usuario',
             objetoId: usuario._id,
-            detalles: 'Eliminación de usuario exitosa',
+            detalles: 'El usuario ha eliminado su cuenta exitosamente.',
             datos: {
                 nombre: usuario.nombre,
                 apellido: usuario.apellido,
                 email: usuario.email,
-                rol: usuario.rol
-            }
+                rol: usuario.rol,
+                infoProfesional: datosPerfilProfesional,
+            },
         });
 
         return res.status(200).json({
