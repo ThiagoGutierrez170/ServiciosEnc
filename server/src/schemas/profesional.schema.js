@@ -17,25 +17,31 @@ const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
 const securityErrorMessage = "No se permiten caracteres especiales (<, >, comillas, llaves)";
 
 const coordenadasSchema = z.object({
-    type: 
-        z.literal('Point')
-            .optional(),
-    coordenadas:
-        z.tuple([
-            z.number(). min(-180).max(180, {message: 'La longitud debe estar entre -180 y 180'}),
-            z.number(). min(-90).max(90, {message: 'La latitud debe estar entre -90 y 90'}),
-        ]).optional(),
+    type: z.literal('Point').optional(),
+    coordenadas: z.tuple([
+        z.number({ invalid_type_error: 'La longitud debe ser un número' })
+            .min(-180, 'Longitud fuera de rango')
+            .max(180, 'Longitud fuera de rango'),
+        z.number({ invalid_type_error: 'La latitud debe ser un número' })
+            .min(-90, 'Latitud fuera de rango')
+            .max(90, 'Latitud fuera de rango'),
+    ], { invalid_type_error: 'Selecciona una ubicación válida en el mapa' }).optional(),
 }).optional().superRefine((data, ctx) => {
-    if (data && data.coordenadas && data.coordenadas.length === 2) {
+    if (data?.coordenadas?.length === 2) {
         const [lon, lat] = data.coordenadas;
+        
+        // area de cobertura: Encarnación
         const MIN_LON = -55.95;
         const MAX_LON = -55.75;
         const MIN_LAT = -27.35;
         const MAX_LAT = -27.25;
-        if (lon < MIN_LON || lon > MAX_LON || lat < MIN_LAT || lat > MAX_LAT) {
+
+        const fueraDeRango = lon < MIN_LON || lon > MAX_LON || lat < MIN_LAT || lat > MAX_LAT;
+
+        if (fueraDeRango) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: 'La longitud y la latitud deben estar entre -180 y 180',
+                message: 'Lo sentimos, por ahora solo brindamos servicios dentro de la ciudad de Encarnación.',
                 path: ['coordenadas']
             });
         }
