@@ -110,15 +110,6 @@ export const administrarHorariosSchema = z.object({
             path: ['intervalos']
         });
     }
-    // Si el estado es Cerrado, NO se permiten intervalos
-    // Nota: Gracias al .default([]), data.intervalos siempre será un array aquí.
-    if (data.estado !== 'Abierto' && data.intervalos.length > 0) {
-        ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `Si el estado es "${data.estado}", no se permiten intervalos.`,
-            path: ['intervalos']
-        });
-    }
 });
     
 export const actualizarPerfilProfesionalSchema = crearProfesionalSchema.partial();
