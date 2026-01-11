@@ -274,22 +274,20 @@ export const obtenerServiciosProfesional = async (req, res) => {
     }
 };
 
-//traer un servicio de un profesional 
-export const getServicioPorProfesional = async (req, res) => {
+export const getDetalleServicio = async (req, res) => {
     try {
         const userId = req.userId;
         const { idServicio } = req.params;
 
-        const profesional = await Profesional.findOne({ usuarioId: userId });
-        if (!profesional) {
-            return res.status(404).json({
-                ok: false,
-                message: 'No tienes un perfil de profesional asociado.'
-            });
-        }
-
         const servicio = await Servicios.findById(idServicio)
-            .populate('usuarioId', 'nombre apellido email telefono');
+            .populate('usuarioId', 'nombre apellido email telefono')
+            .populate({
+                path: 'profesionalId',
+                populate: { 
+                    path: 'usuarioId', 
+                    select: 'nombre apellido email telefono' 
+                }
+            });
 
         if (!servicio) {
             return res.status(404).json({
@@ -298,25 +296,65 @@ export const getServicioPorProfesional = async (req, res) => {
             });
         }
 
-        if (servicio.profesionalId.toString() !== profesional._id.toString()) {
+        //verificar que el usuario sea el que solicito el servicio
+        const esCliente = servicio.usuarioId._id.toString() === userId;
+        let esProfesionalAsignado = false;
+
+        //verificar que el usuario sea el profesional asignado
+        if (!esCliente) {
+            const perfilProfesional = await Profesional.findOne({ usuarioId: userId });
+            esProfesionalAsignado = perfilProfesional && 
+                servicio.profesionalId._id.toString() === perfilProfesional._id.toString();
+        }
+
+        if (!esCliente && !esProfesionalAsignado) {
             return res.status(403).json({
                 ok: false,
-                message: 'No tienes permisos para acceder a este servicio.'
+                message: 'No tienes permisos para acceder a los detalles de este servicio.'
             });
+        }
+        
+        let respuestaData = {
+            servicio: {
+                _id: servicio._id,
+                fecha: servicio.fecha,
+                estado: servicio.estado,
+                modalidad: servicio.modalidad,
+                direccion: servicio.direccion,
+            },
+            detalles: null,
+            rolEnServicio: esCliente ? 'CLIENTE' : 'PROFESIONAL'
+        };
+
+        if (esCliente) {
+            //si el usuario es el cliente, se omite sus datos y se muestra los del profesional
+            respuestaData.detalles = {
+                nombre: servicio.profesionalId.usuarioId.nombre,
+                apellido: servicio.profesionalId.usuarioId.apellido,
+                email: servicio.profesionalId.usuarioId.email,
+                telefono: servicio.profesionalId.usuarioId.telefono,
+                rubro: servicio.profesionalId.rubro,
+                foto: servicio.profesionalId.usuarioId.foto
+            };
+        } else {
+            //si el usuario es el profesional, se omite sus datos y se muestra los del cliente
+            respuestaData.detalles = {
+                nombre: servicio.usuarioId.nombre,
+                apellido: servicio.usuarioId.apellido,
+                email: servicio.usuarioId.email,
+                telefono: servicio.usuarioId.telefono,
+                foto: servicio.usuarioId.foto
+            };
         }
 
         return res.status(200).json({
             ok: true,
             message: 'Servicio obtenido exitosamente',
-            data: {
-                servicio
-            }
+            data: respuestaData
         });
 
     } catch (error) {
         console.error('Error al obtener el servicio por profesional:', error);
-        
-        // Manejo de error si el ID no es un formato de ObjectId válido
         if (error.name === 'CastError') {
             return res.status(400).json({
                 ok: false,
@@ -395,57 +433,6 @@ export const obtenerServiciosUsuario = async (req, res) => {
         return res.status(500).json({
             ok: false,
             message: 'Error interno del servidor al obtener los servicios.'
-        });
-    }
-};
-
-//trear un servicio realizado por un usuario
-export const traerServicioPorUsuario = async (req, res) => {
-    try {
-        const userId = req.userId;
-        const { idServicio } = req.params;
-        const servicio = await Servicios.findById(idServicio)
-            .populate({
-                path: 'profesionalId', 
-                populate: {
-                    path: 'usuarioId', 
-                    select: 'nombre apellido email' 
-                }
-            });
-        
-        if (!servicio) {
-            return res.status(404).json({
-                ok: false,
-                message: 'Servicio no encontrado'
-            });
-        }
-
-        if (servicio.usuarioId.toString() !== userId.toString()) {
-            return res.status(403).json({
-                ok: false,
-                message: 'No tienes permisos para acceder a este servicio.'
-            });
-        }
-
-        res.status(200).json({
-            ok: true,
-            message: 'Servicio obtenido exitosamente',
-            data: {
-                servicio
-            }
-        });
-    } catch (error) {
-        console.error('Error al obtener el servicio por profesional:', error);
-        if (error.name === 'CastError') {
-            return res.status(400).json({
-                ok: false,
-                message: 'ID de servicio inválido.'
-            });
-        }
-
-        return res.status(500).json({
-            ok: false,
-            message: 'Error interno del servidor al obtener el servicio.'
         });
     }
 };
@@ -541,7 +528,6 @@ export const cancelarServicio = async (req, res) => {
         const { motivo } = req.body;
 
         const servicio = await Servicios.findById(idServicio);
-        const estadoAnterior = servicio.estado;
 
         if (!servicio) {
             return res.status(404).json({
@@ -549,6 +535,8 @@ export const cancelarServicio = async (req, res) => {
                 message: 'Servicio no encontrado'
             });
         }
+
+        const estadoAnterior = servicio.estado;
 
         const esCliente = servicio.usuarioId.toString() === userId.toString();
         let esProfesional = false;
