@@ -440,6 +440,13 @@ export const visualizarProfesional = async (req, res) => {
             });
         }
 
+        if (profesional.estado !== 'activo') {
+            return res.status(422).json({
+                ok: false,
+                message: 'El profesional no está activo o se encuentra bloqueado temporalmente.'
+            });
+        }
+
         return res.status(200).json({
             ok: true,
             message: 'Perfil profesional obtenido exitosamente',
