@@ -209,25 +209,11 @@ export const obtenerServiciosProfesional = async (req, res) => {
             });
         }
 
-        if (usuario.estado !== 'activo') {
-            return res.status(401).json({
-                ok: false,
-                message: 'El usuario no está activo o se encuentra bloqueado temporalmente.'
-            });
-        }
-
         const profesional = await Profesional.findOne({ usuarioId: userId });
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
                 message: 'No tienes un perfil de profesional asociado.'
-            });
-        }
-
-        if (profesional.estado !== 'activo') {
-            return res.status(401).json({
-                ok: false,
-                message: 'Su perfil profesional no está activo o se encuentra bloqueado temporalmente.'
             });
         }
 
@@ -238,6 +224,7 @@ export const obtenerServiciosProfesional = async (req, res) => {
             estado: 'aceptada',
             fechaHoraServicio: { $lte: ahora }
         })
+        .select('_id fechaHoraServicio usuarioId estado valorado')
         .populate('usuarioId', 'nombre apellido')
         .sort({ fechaHoraServicio: 1 });
 
@@ -245,6 +232,7 @@ export const obtenerServiciosProfesional = async (req, res) => {
             profesionalId: profesional._id, 
             estado: status 
         })
+        .select('_id fechaHoraServicio usuarioId estado valorado')
         .populate('usuarioId', 'nombre apellido')
         .sort({ fechaHoraServicio: 1 });
 
@@ -388,6 +376,7 @@ export const obtenerServiciosUsuario = async (req, res) => {
             estado: 'finalizada',
             valorado: false 
         })
+        .select('_id fechaHoraServicio profesionalId estado valorado')
         .populate({
             path: 'profesionalId',
             select: 'rubro', // Traemos info básica del profesional
@@ -402,8 +391,10 @@ export const obtenerServiciosUsuario = async (req, res) => {
             usuarioId: userId, 
             estado: status 
         })
+        .select('_id fechaHoraServicio profesionalId estado valorado')
         .populate({
             path: 'profesionalId', 
+            select: 'rubro',
             populate: { 
                 path: 'usuarioId', 
                 select: 'nombre apellido email' 
@@ -557,7 +548,7 @@ export const cancelarServicio = async (req, res) => {
         if (!estadosPermitidos.includes(servicio.estado)) {
             return res.status(400).json({
                 ok: false,
-                message: 'El servicio ya fue finalizado.'
+                message: 'El servicio ya fue finalizado o cancelado.'
             });
         }
 

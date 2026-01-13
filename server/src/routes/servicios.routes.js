@@ -15,9 +15,9 @@ import { crearServicioSchema, responderServicioSchema, cancelarServicioSchema } 
 const router = Router();
 
 router.post('/', authMiddleware, validateSchema(crearServicioSchema), crearServicio);
-router.get('/:idServicio', authMiddleware, getDetalleServicio);
 router.get('/profesional', authMiddleware, obtenerServiciosProfesional);
 router.get('/usuario', authMiddleware, obtenerServiciosUsuario);
+router.get('/:idServicio', authMiddleware, getDetalleServicio);
 router.patch('/:idServicio', authMiddleware, validateSchema(responderServicioSchema), responderServicio);
 router.patch('/cancelar/:idServicio', authMiddleware, validateSchema(cancelarServicioSchema), cancelarServicio);
 router.patch('/finalizar/:idServicio', authMiddleware, finalizarServicio);
