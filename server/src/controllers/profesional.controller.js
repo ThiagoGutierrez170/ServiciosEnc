@@ -410,7 +410,7 @@ export const listarProfesionales = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: 'Listado de profesionales exitosamente',
+            message: 'Listado de profesionales obtenidos exitosamente',
             data: {
                 profesionales,
                 total,
