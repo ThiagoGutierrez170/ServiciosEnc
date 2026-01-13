@@ -44,6 +44,7 @@ export const getAuditLogs = async (req, res) => {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
+            .select('-datos')
             .populate('usu_id', 'nombre email')
             .exec();
 
@@ -275,7 +276,7 @@ export const getApelaciones = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: `Listado de Apelaciones ${estadoFiltro} obtenidos exitosamente`,
+            message: `Listado de Apelaciones ${estadoFiltro}s, obtenido exitosamente`,
             data: {
                 apelaciones,
                 pagination: {
