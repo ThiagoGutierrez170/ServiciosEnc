@@ -294,6 +294,7 @@ export const reenviarCodigo = async (req, res) => {
 
         usuario.codigoVerificacion = codigoVerificacion;
         usuario.codigoVerificacionExpires = expiraEn;
+        usuario.verificationAttempts = 0; // Resetear el contador de intentos fallidos
         await usuario.save();
 
         return res.status(200).json({
@@ -361,13 +362,13 @@ export const actualizarEmail = async (req, res) => {
         usuario.codigoVerificacionExpires = expiraEn;
         usuario.verificado = false;
         usuario.estado = 'pendiente_validacion';
+        usuario.verificationAttempts = 0;
 
         await usuario.save();
 
         return res.status(200).json({
             ok: true,
             message: 'Email actualizado exitosamente',
-            //data: { email: newEmail, codigoVerificacion, expiraEn,}
         });
     } catch (error) {
         console.error('Error al actualizar el email:', error);
@@ -394,7 +395,7 @@ export const verificarCuenta = async (req, res) => {
         }
 
         if (usuario.estado === 'activo') {
-             return res.status(200).json({ // Usamos 200 ya que no es un error de código, sino de estado.
+             return res.status(200).json({
                 ok: true,
                 message: 'Tu cuenta ya ha sido verificada y está activa.',
             });
@@ -407,11 +408,17 @@ export const verificarCuenta = async (req, res) => {
                 message: 'El codigo de verificacion es requerido'
             });
         }
-        if (usuario.codigoVerificacion && usuario.codigoVerificacionExpires < Date.now()) {
-            return res.status(400).json({
-                ok: false,
-                message: 'El codigo de verificacion ha expirado'
-            });
+
+        if (usuario.codigoVerificacion && usuario.codigoVerificacionExpires) {
+            const ahora = new Date();
+            const expiracion = new Date(usuario.codigoVerificacionExpires);
+
+            if (ahora > expiracion) {
+                return res.status(400).json({
+                    ok: false,
+                    message: 'El código de verificación ha expirado. Por favor, solicita uno nuevo.'
+                });
+            }
         }
 
         // Verificar si el usuario ha superado el límite de intentos de código
@@ -468,10 +475,6 @@ export const verificarCuenta = async (req, res) => {
         return res.status(200).json({
             ok: true,
             message: 'Cuenta verificada exitosamente',
-            data: {
-                email: usuario.email,
-                rol: usuario.rol,
-            }
         });
     } catch (error) {
         console.error('Error al verificar la cuenta:', error);
