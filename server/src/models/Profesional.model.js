@@ -41,30 +41,6 @@ DiaHorarioSchema.pre('validate', function(next) {
     next();
 });
 
-const ValoracionesSchema = new Schema({
-    usuarioId: { //id del usuario que valora
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Usuario',
-        required: [true, 'El usuario es obligatorio'],
-    },
-    servicioId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Servicios',
-        required: [true, 'El servicio asociado es obligatorio']
-    },
-    calificacion: {
-        type: Number,
-        required: [true, 'La calificación es obligatoria'],
-        min: [1, 'La calificación mínima es 1'],
-        max: [5, 'La calificación máxima es 5'],
-    },
-    comentario: { //si la valoracion es <= 2, el comentario es obligatorio
-        type: String,
-        trim: true,
-        maxlength: [300, 'El comentario no puede superar los 300 caracteres'],
-    }
-}, {timestamps: true});
-
 const ProfesionalSchema = new Schema({
     usuarioId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -125,7 +101,6 @@ const ProfesionalSchema = new Schema({
         type: Number,
         default: 0,
     },
-    valoraciones: [ValoracionesSchema],
 }, {timestamps: true});
 
 export const Profesional = model('Profesional', ProfesionalSchema);

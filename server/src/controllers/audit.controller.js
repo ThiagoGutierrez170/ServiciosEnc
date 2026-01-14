@@ -44,6 +44,7 @@ export const getAuditLogs = async (req, res) => {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
+            .select('-datos')
             .populate('usu_id', 'nombre email')
             .exec();
 
@@ -153,10 +154,19 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
                 message: `el usuario ya se encuentra en el estado '${estado}'`
             })
         }
+        
+        let datos_nuevos = { estado };
 
-        const datosAnteriores = { estado: usuario.estado, fechaDesbloqueo: usuario.fechaDesbloqueo || null}
+        const datosAnteriores = { 
+            estado: usuario.estado, 
+            fechaDesbloqueo: usuario.fechaDesbloqueo || null
+        };
+
+        let datos_extra_log = {};
+
         usuario.estado = estado;
-        let detallesLog = `Cambio de estado del usuario ${usuario.email} de '${usuario.estado}' a '${estado}'.`;
+
+        let detallesLog = `Cambio de estado del usuario ${usuario.email} de '${datosAnteriores.estado}' a '${estado}'.`;
 
         if (estado === 'bloqueado_temporal') {
             const fechaDesbloqueo = new Date();
@@ -192,7 +202,8 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
                 datos_anteriores: datosAnteriores,
                 datos_nuevos: {
                     estado: usuario.estado,
-                    fechaDesbloqueo: usuario.fechaDesbloqueo
+                    fechaDesbloqueo: usuario.fechaDesbloqueo,
+                    ...datos_extra_log
                 }
             }
         });
@@ -200,7 +211,6 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
         return res.status(200).json({
             ok: true,
             message: 'Usuario actualizado exitosamente',
-            data: {estado: update.estado}
         });
     } catch (error) {
         console.error('Error al actualizar el usuario:', error);
@@ -275,7 +285,7 @@ export const getApelaciones = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: `Listado de Apelaciones ${estadoFiltro} obtenidos exitosamente`,
+            message: `Listado de Apelaciones ${estadoFiltro}s, obtenido exitosamente`,
             data: {
                 apelaciones,
                 pagination: {

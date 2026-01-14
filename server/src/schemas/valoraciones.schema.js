@@ -8,7 +8,8 @@ const securityErrorMessage = "No se permiten caracteres especiales (<, >, comill
 export const crearValoracionSchema = z.object({
     servicioId: 
         z.string({
-                required_error: 'El ID del servicio es obligatorio'
+                required_error: 'El ID del servicio es obligatorio',
+                invalid_type_error: 'El ID del servicio es obligatorio',
             })
             .regex(objectIdRegex, 'El ID del servicio debe ser un objectId'),
     calificacion: 

@@ -33,114 +33,109 @@ export const validarReportes = async (reporterId, reportedId, servicioId) => {
 
 export const procesarSanciones = async (reportedId) => {
     const usuario = await Usuario.findById(reportedId);
-    if (!usuario) return;
+    if (!usuario || usuario.estado === 'bloqueado_permanente') return null;
 
-    if (usuario.estado === 'bloqueado_permanente') {
-        return null;
-    }
+    const ahora = new Date();
+    const hace7Dias = new Date(ahora);
+    hace7Dias.setDate(ahora.getDate() - 7);
 
-    const ultimos7Dias = new Date();
-    ultimos7Dias.setDate(ultimos7Dias.getDate() - 7);
+    const hace30Dias = new Date(ahora);
+    hace30Dias.setDate(ahora.getDate() - 30);
 
+    //traer todos los reportes pendientes del usuario en los ultimos 30 dias
     const reportesPendientes = await Reporte.find({
         usuarioReportedId: reportedId,
         estado: "pendiente",
-        createdAt: { $gte: ultimos7Dias }
+        createdAt: { $gte: hace30Dias }
     }).sort({ createdAt: 1 });
 
-    if (reportesPendientes.length < 3) return null;
+    const reportes7Dias = reportesPendientes.filter(r => r.createdAt >= hace7Dias);
     
+    let motivoBandera = null;
+    let reportesAProcesar = [];
+    
+    //revicion para creacion de banderas y bloqueos
+    if (reportes7Dias.length >= 3) {
+        motivoBandera = 'Sistema: Acumulación de 3 reportes en 7 días';
+        reportesAProcesar = reportes7Dias.slice(0, 3);
+    } else if (reportesPendientes.length >= 3) {
+        motivoBandera = 'Sistema: Acumulación de 3 reportes en 30 días';
+        reportesAProcesar = reportesPendientes.slice(0, 3);
+    }
+
+    //si no hay suficientes reportes pendientes, se devuelve el conteo de reportes pendientes para auditoria
+    if (!motivoBandera) {
+        return { 
+            tipo: 'conteo', 
+            mensaje: `Reporte recibido. Pendientes: ${reportesPendientes.length}/3` 
+        };
+    }
+
     //marcar los 3 reportes como procesados
-    const reportesRevicion = reportesPendientes.slice(0, 3);
-    const ids = reportesRevicion.map(reporte => reporte._id);
+    const ids = reportesAProcesar.map(r => r._id);
+    await Reporte.updateMany({ _id: { $in: ids } }, { estado: 'procesado' });
 
-    await Reporte.updateMany(
-        { _id: { $in: ids } }, 
-        { estado: 'procesado' }
-    );
+    const banderasActivas7Dias = usuario.banderas.filter(b => 
+        b.estado === 'activa' && b.createdAt >= hace7Dias
+    ).length;
 
-    //crear la bandera y el bloqueo temporal
+    const estadoAnterior = usuario.estado;
+
     usuario.banderas.push({
-        motivo: 'Sistema: Acumulación de 3 reportes',
+        motivo: motivoBandera,
+        estado: 'activa'
     });
 
-    const fechaExpiracion = new Date();
-    fechaExpiracion.setDate(fechaExpiracion.getDate() + 1); //bloqueo de 1 día
+    let resultadoSancion = {};
 
-    usuario.estado = 'bloqueado_temporal';
-    usuario.fechaDesbloqueo = fechaExpiracion;
+    //logica de bloqueos permanentes y temporales
+    //primero revicion si hay 2 banderas activas en 7 días
+    if (banderasActivas7Dias >= 1) {
+        usuario.estado = 'bloqueado_permanente';
+        usuario.fechaDesbloqueo = null;
+        resultadoSancion = { 
+            tipo: 'permanente', 
+            motivo: 'Bloqueo permanente: 2 banderas activas en 7 días' 
+        };
+
+        await createLogEvent({
+            actorId: reportedId, 
+            accion: 'SEGURIDAD',
+            entidad: 'Usuario',
+            objetoId: reportedId,
+            detalles: `BLOQUEO PERMANENTE: El usuario alcanzó 2 banderas activas en 7 días.`,
+            datos: { estadoAnterior, motivo: motivoBandera, totalBanderas: banderasActivas7Dias + 1 }
+        });
+    } else {//si no, continuar con la logica de bloqueos temporales
+        const diasBloqueo = motivoBandera.includes('7 días') ? 2 : 1;
+        const fechaExpiracion = new Date();
+        fechaExpiracion.setDate(ahora.getDate() + diasBloqueo);
+
+        usuario.estado = 'bloqueado_temporal';
+        usuario.fechaDesbloqueo = fechaExpiracion;
+        resultadoSancion = { 
+            tipo: 'temporal', 
+            motivo: `Bloqueo de ${diasBloqueo} día(s). por bandera.` 
+        };
+
+        await createLogEvent({
+            actorId: reportedId,
+            accion: 'SEGURIDAD',
+            entidad: 'Usuario',
+            objetoId: reportedId,
+            detalles: `BLOQUEO TEMPORAL: Usuario bloqueado por ${diasBloqueo} día(s).`,
+            datos: { estadoAnterior, fechaDesbloqueo: fechaExpiracion, motivo: motivoBandera }
+        });
+    }
 
     await usuario.save();
 
+    //desactivar perfil profesional si el sancionado es uno estadoAnterior
     await Profesional.findOneAndUpdate(
         { usuarioId: reportedId },
         { estado: 'inactivo' }
     );
-
-    const ultimos30Dias = new Date();
-    ultimos30Dias.setDate(ultimos30Dias.getDate() - 30);
-
-    const banderasSemana = usuario.banderas.filter(bandera => bandera.createdAt >= ultimos7Dias);
-    const banderasMes = usuario.banderas.filter(bandera => bandera.createdAt >= ultimos30Dias);
-
-    if (banderasSemana.length >= 3) {
-        usuario.estado = 'bloqueado_permanente';
-        usuario.fechaDesbloqueo = null;
-
-        const estadoAnterior = usuario.estado;
-
-        await usuario.save();
-
-        await createLogEvent({
-            actorId: usuario._id,
-            accion: 'SEGURIDAD',
-            entidad: 'Usuario',
-            objetoId: usuario._id,
-            detalles: 'Usuario bloqueado permanentemente por acumulación de 3 reportes en 7 días',
-            datos: {
-                estadoAnterior: estadoAnterior,
-            }
-        });
-
-        return {
-            tipo: 'permanente',
-            motivo: 'Sistema: Acumulación de 3 reportes en 7 días'
-        }
-    }
-
-    if (banderasMes.length >= 3) {
-        usuario.estado = 'bloqueado_temporal';
-
-        const fechaDesbloqueo = new Date();
-        fechaDesbloqueo.setDate(fechaDesbloqueo.getDate() + 3); //bloqueo de 3 días
-
-        usuario.fechaDesbloqueo = fechaDesbloqueo;
-
-        const estadoAnterior = usuario.estado;
-
-        await createLogEvent({
-            actorId: usuario._id,
-            accion: 'SEGURIDAD',
-            entidad: 'Usuario',
-            objetoId: usuario._id,
-            detalles: 'Usuario bloqueado temporalmente por acumulación de 3 reportes en 30 días',
-            datos: {
-                estadoAnterior: estadoAnterior,
-            }
-        });
-
-        await usuario.save();
-
-        return {
-            tipo: 'temporal',
-            motivo: 'Sistema: Acumulación de 3 reportes en 30 días'
-        };
-    }
-
-    return {
-        tipo: 'advertencia',
-        motivo: 'Sistema: Se ha generado una bandera de infracción, y se ha generado un bloqueo temporal de 24 horas'
-    };
+    
 }
 
 export const perdonarBanderasRecientes = (usuario) => {

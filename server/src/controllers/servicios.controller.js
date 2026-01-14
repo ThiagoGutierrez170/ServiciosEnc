@@ -197,7 +197,7 @@ export const obtenerServiciosProfesional = async (req, res) => {
         if (!ESTADOS_SERVICIOS.includes(status)) {
             return res.status(400).json({
                 ok: false,
-                message: 'El estado solicitado no es valido'
+                message: 'Estado no válido'
             });
         }
 
@@ -209,13 +209,6 @@ export const obtenerServiciosProfesional = async (req, res) => {
             });
         }
 
-        if (usuario.estado !== 'activo') {
-            return res.status(401).json({
-                ok: false,
-                message: 'El usuario no está activo o se encuentra bloqueado temporalmente.'
-            });
-        }
-
         const profesional = await Profesional.findOne({ usuarioId: userId });
         if (!profesional) {
             return res.status(404).json({
@@ -224,54 +217,43 @@ export const obtenerServiciosProfesional = async (req, res) => {
             });
         }
 
-        if (profesional.estado !== 'activo') {
-            return res.status(401).json({
-                ok: false,
-                message: 'Su perfil profesional no está activo o se encuentra bloqueado temporalmente.'
-            });
-        }
-
         const ahora = new Date();
 
-        const serviciosVencidos = await Servicios.find({
-            profesionalId: profesional._id,
-            estado: 'aceptada',
-            fechaHoraServicio: { $lte: ahora } // Fecha menor o igual a ahora
-        }).populate('usuarioId', 'nombre apellido');
-
-        if (serviciosVencidos.length > 0) {
-            return res.status(200).json({
-                ok: true,
-                // Mensaje especial para el frontend
-                message: 'Tienes servicios pendientes de finalizar. Por favor, actualiza su estado.',
-                alertaVencidos: true, // Flag para que el front sepa que es una lista prioritaria
-                total: serviciosVencidos.length,
-                data: {
-                    servicios: serviciosVencidos
-                }
-            });
-        }
-
-        const servicios = await Servicios.find({ 
+        const queryPrincipal = { 
             profesionalId: profesional._id, 
             estado: status 
-        })
-        .populate('usuarioId', 'nombre apellido')
-        .sort({ fechaHoraServicio: 1 });
+        };
 
-        if (servicios.length === 0) {
-            return res.status(404).json({
-                ok: false,
-                message: `No tiene ningún servicio en estado '${status}'.`
-            });
+        if (status === 'aceptada') {
+            queryPrincipal.fechaHoraServicio = { $gt: ahora }; 
         }
+
+        const [serviciosVencidos, servicios] = await Promise.all([
+            Servicios.find({
+                profesionalId: profesional._id,
+                estado: 'aceptada',
+                fechaHoraServicio: { $lte: ahora }
+            })
+            .select('_id fechaHoraServicio usuarioId estado valorado')
+            .populate('usuarioId', 'nombre apellido')
+            .sort({ fechaHoraServicio: 1 }),
+
+            Servicios.find(queryPrincipal)
+            .select('_id fechaHoraServicio usuarioId estado valorado')
+            .populate('usuarioId', 'nombre apellido')
+            .sort({ fechaHoraServicio: 1 })
+        ]);
 
         return res.status(200).json({
             ok: true,
             message: 'Servicios obtenidos exitosamente',
             total: servicios.length,
             data: {
-                servicios,
+                alertaVencidos: serviciosVencidos.length > 0,
+                // Ahora "pendientesFinalizar" tiene las aceptadas viejas
+                pendientesFinalizar: serviciosVencidos, 
+                // Y "servicios" tiene el resto (o las futuras aceptadas)
+                servicios: servicios 
             }
         });
     } catch (error) {
@@ -283,22 +265,20 @@ export const obtenerServiciosProfesional = async (req, res) => {
     }
 };
 
-//traer un servicio de un profesional 
-export const getServicioPorProfesional = async (req, res) => {
+export const getDetalleServicio = async (req, res) => {
     try {
         const userId = req.userId;
         const { idServicio } = req.params;
 
-        const profesional = await Profesional.findOne({ usuarioId: userId });
-        if (!profesional) {
-            return res.status(404).json({
-                ok: false,
-                message: 'No tienes un perfil de profesional asociado.'
-            });
-        }
-
         const servicio = await Servicios.findById(idServicio)
-            .populate('usuarioId', 'nombre apellido email telefono');
+            .populate('usuarioId', 'nombre apellido email telefono')
+            .populate({
+                path: 'profesionalId',
+                populate: { 
+                    path: 'usuarioId', 
+                    select: 'nombre apellido email telefono' 
+                }
+            });
 
         if (!servicio) {
             return res.status(404).json({
@@ -307,25 +287,66 @@ export const getServicioPorProfesional = async (req, res) => {
             });
         }
 
-        if (servicio.profesionalId.toString() !== profesional._id.toString()) {
+        //verificar que el usuario sea el que solicito el servicio
+        const esCliente = servicio.usuarioId._id.toString() === userId;
+        let esProfesionalAsignado = false;
+
+        //verificar que el usuario sea el profesional asignado
+        if (!esCliente) {
+            const perfilProfesional = await Profesional.findOne({ usuarioId: userId });
+            esProfesionalAsignado = perfilProfesional && 
+                servicio.profesionalId._id.toString() === perfilProfesional._id.toString();
+        }
+
+        if (!esCliente && !esProfesionalAsignado) {
             return res.status(403).json({
                 ok: false,
-                message: 'No tienes permisos para acceder a este servicio.'
+                message: 'No tienes permisos para acceder a los detalles de este servicio.'
             });
+        }
+        
+        let respuestaData = {
+            servicio: {
+                _id: servicio._id,
+                fecha: servicio.fechaHoraServicio, 
+                estado: servicio.estado,
+                descripcion: servicio.descripcion, 
+                direccion: servicio.clienteDireccion, 
+                coordenadas: servicio.coordenadas
+            },
+            detalles: null,
+            rolEnServicio: esCliente ? 'CLIENTE' : 'PROFESIONAL'
+        };
+
+        if (esCliente) {
+            //si el usuario es el cliente, se omite sus datos y se muestra los del profesional
+            respuestaData.detalles = {
+                nombre: servicio.profesionalId.usuarioId.nombre,
+                apellido: servicio.profesionalId.usuarioId.apellido,
+                email: servicio.profesionalId.usuarioId.email,
+                telefono: servicio.profesionalId.usuarioId.telefono,
+                rubro: servicio.profesionalId.rubro,
+                foto: servicio.profesionalId.usuarioId.foto
+            };
+        } else {
+            //si el usuario es el profesional, se omite sus datos y se muestra los del cliente
+            respuestaData.detalles = {
+                nombre: servicio.usuarioId.nombre,
+                apellido: servicio.usuarioId.apellido,
+                email: servicio.usuarioId.email,
+                telefono: servicio.usuarioId.telefono,
+                foto: servicio.usuarioId.foto
+            };
         }
 
         return res.status(200).json({
             ok: true,
             message: 'Servicio obtenido exitosamente',
-            data: {
-                servicio
-            }
+            data: respuestaData
         });
 
     } catch (error) {
         console.error('Error al obtener el servicio por profesional:', error);
-        
-        // Manejo de error si el ID no es un formato de ObjectId válido
         if (error.name === 'CastError') {
             return res.status(400).json({
                 ok: false,
@@ -353,64 +374,39 @@ export const obtenerServiciosUsuario = async (req, res) => {
             });
         }
 
-        const serviciosFinalizados = await Servicios.find({
+        //buscar servicios finalizados sin valorar
+        const serviciosSinValorar = await Servicios.find({
             usuarioId: userId,
-            estado: 'finalizada'
-        });
-
-        if (serviciosFinalizados.length > 0) {
-            const serviciosSinValorar = [];
-
-            // Para cada servicio finalizado, se verifica si el profesional ya tiene la valoración
-            for (const servicio of serviciosFinalizados) {
-                const profesional = await Profesional.findById(servicio.profesionalId).select('valoraciones');
-                
-                if (profesional) {
-                    // Verificamos si existe una valoración para este servicioId específico
-                    const yaValoro = profesional.valoraciones.some(v => v.servicioId.toString() === servicio._id.toString());
-                    
-                    if (!yaValoro) {
-                        serviciosSinValorar.push(servicio);
-                    }
-                }
-            }
-
-            // Si se ecuentra servicios sin valorar, se traen como prioridad
-            if (serviciosSinValorar.length > 0) {
-                // Poblamos los datos del profesional antes de enviar
-                await Servicios.populate(serviciosSinValorar, {
-                    path: 'profesionalId',
-                    populate: {
-                        path: 'usuarioId',
-                        select: 'nombre apellido email'
-                    }
-                });
-
-                return res.status(200).json({
-                    ok: true,
-                    message: 'Tienes servicios finalizados pendientes de valoración.',
-                    alertaValoracion: true, // Flag para el frontend
-                    total: serviciosSinValorar.length,
-                    data: {
-                        servicios: serviciosSinValorar
-                    }
-                });
-            }
-        }
-
-        const servicios = await Servicios.find({ 
-            usuarioId: userId, 
-            estado: status 
+            estado: 'finalizada',
+            valorado: false 
         })
+        .select('_id fechaHoraServicio profesionalId estado valorado')
         .populate({
-            path: 'profesionalId', 
-            populate: {
+            path: 'profesionalId',
+            select: 'rubro', // Traemos info básica del profesional
+            populate: { 
                 path: 'usuarioId', 
                 select: 'nombre apellido email' 
             }
         });
 
-        if (servicios.length === 0) {
+        // busqueda de servicios, con filtro por estado
+        const servicios = await Servicios.find({ 
+            usuarioId: userId, 
+            estado: status 
+        })
+        .select('_id fechaHoraServicio profesionalId estado valorado')
+        .populate({
+            path: 'profesionalId', 
+            select: 'rubro',
+            populate: { 
+                path: 'usuarioId', 
+                select: 'nombre apellido email' 
+            }
+        })
+        .sort({ createdAt: -1 });
+
+        if (servicios.length === 0 && serviciosSinValorar.length === 0) {
             return res.status(404).json({
                 ok: false,
                 message: 'No ha realizado ningún servicio.'
@@ -422,7 +418,9 @@ export const obtenerServiciosUsuario = async (req, res) => {
             message: 'Servicios obtenidos exitosamente',
             total: servicios.length,
             data: {
-                servicios,
+                alertaValoracion: serviciosSinValorar.length > 0,
+                pendientesValoracion: serviciosSinValorar, // Lista prioritaria
+                servicios: servicios // Listado normal solicitada
             }
         });
     } catch (error) {
@@ -430,57 +428,6 @@ export const obtenerServiciosUsuario = async (req, res) => {
         return res.status(500).json({
             ok: false,
             message: 'Error interno del servidor al obtener los servicios.'
-        });
-    }
-};
-
-//trear un servicio realizado por un usuario
-export const traerServicioPorUsuario = async (req, res) => {
-    try {
-        const userId = req.userId;
-        const { idServicio } = req.params;
-        const servicio = await Servicios.findById(idServicio)
-            .populate({
-                path: 'profesionalId', 
-                populate: {
-                    path: 'usuarioId', 
-                    select: 'nombre apellido email' 
-                }
-            });
-        
-        if (!servicio) {
-            return res.status(404).json({
-                ok: false,
-                message: 'Servicio no encontrado'
-            });
-        }
-
-        if (servicio.usuarioId.toString() !== userId.toString()) {
-            return res.status(403).json({
-                ok: false,
-                message: 'No tienes permisos para acceder a este servicio.'
-            });
-        }
-
-        res.status(200).json({
-            ok: true,
-            message: 'Servicio obtenido exitosamente',
-            data: {
-                servicio
-            }
-        });
-    } catch (error) {
-        console.error('Error al obtener el servicio por profesional:', error);
-        if (error.name === 'CastError') {
-            return res.status(400).json({
-                ok: false,
-                message: 'ID de servicio inválido.'
-            });
-        }
-
-        return res.status(500).json({
-            ok: false,
-            message: 'Error interno del servidor al obtener el servicio.'
         });
     }
 };
@@ -576,7 +523,6 @@ export const cancelarServicio = async (req, res) => {
         const { motivo } = req.body;
 
         const servicio = await Servicios.findById(idServicio);
-        const estadoAnterior = servicio.estado;
 
         if (!servicio) {
             return res.status(404).json({
@@ -584,6 +530,8 @@ export const cancelarServicio = async (req, res) => {
                 message: 'Servicio no encontrado'
             });
         }
+
+        const estadoAnterior = servicio.estado;
 
         const esCliente = servicio.usuarioId.toString() === userId.toString();
         let esProfesional = false;
@@ -604,7 +552,7 @@ export const cancelarServicio = async (req, res) => {
         if (!estadosPermitidos.includes(servicio.estado)) {
             return res.status(400).json({
                 ok: false,
-                message: 'El servicio ya fue finalizado.'
+                message: 'El servicio ya fue finalizado o cancelado.'
             });
         }
 
@@ -665,9 +613,9 @@ export const finalizarServicio = async (req, res) => {
 
         const profesional = await Profesional.findOne({ usuarioId: userId });
         if (!profesional) {
-            return res.status(404).json({
+            return res.status(403).json({
                 ok: false,
-                message: 'No tienes un perfil de profesional para realizar esta acción.'
+                message: 'No tienes un permisos para realizar esta acción.'
             });
         }
 

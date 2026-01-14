@@ -10,6 +10,11 @@ const rubrosDisponibles = [
         'Jardinero',
 ];
 
+const MIN_LON = -55.95;
+const MAX_LON = -55.75;
+const MIN_LAT = -27.35; 
+const MAX_LAT = -27.25; 
+
 const telefonoRegex = /^\d{10}$/;
 const timeFormatRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;//formato de hora 24h
 
@@ -22,20 +27,16 @@ const coordenadasSchema = z.object({
             .optional(),
     coordenadas:
         z.tuple([
-            z.number(). min(-180).max(180, {message: 'La longitud debe estar entre -180 y 180'}),
-            z.number(). min(-90).max(90, {message: 'La latitud debe estar entre -90 y 90'}),
+            z.number(). min(-180).max(180),
+            z.number(). min(-90).max(90),
         ]).optional(),
 }).optional().superRefine((data, ctx) => {
     if (data && data.coordenadas && data.coordenadas.length === 2) {
         const [lon, lat] = data.coordenadas;
-        const MIN_LON = -55.95;
-        const MAX_LON = -55.75;
-        const MIN_LAT = -27.35;
-        const MAX_LAT = -27.25;
         if (lon < MIN_LON || lon > MAX_LON || lat < MIN_LAT || lat > MAX_LAT) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: 'La longitud y la latitud deben estar entre -180 y 180',
+                message: 'La ubicación seleccionada está fuera del área de cobertura permitida.',
                 path: ['coordenadas']
             });
         }
@@ -101,15 +102,6 @@ export const administrarHorariosSchema = z.object({
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: 'Si el estado es "Abierto", se requiere al menos un intervalo de apertura y cierre.',
-            path: ['intervalos']
-        });
-    }
-    // Si el estado es Cerrado, NO se permiten intervalos
-    // Nota: Gracias al .default([]), data.intervalos siempre será un array aquí.
-    if (data.estado !== 'Abierto' && data.intervalos.length > 0) {
-        ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `Si el estado es "${data.estado}", no se permiten intervalos.`,
             path: ['intervalos']
         });
     }

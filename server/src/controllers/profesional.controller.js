@@ -410,7 +410,7 @@ export const listarProfesionales = async (req, res) => {
 
         return res.status(200).json({
             ok: true,
-            message: 'Listado de profesionales exitosamente',
+            message: 'Listado de profesionales obtenidos exitosamente',
             data: {
                 profesionales,
                 total,
@@ -432,11 +432,18 @@ export const visualizarProfesional = async (req, res) => {
     try {
         const profesionalId = req.params.id;
 
-        const profesional = await Profesional.findById(profesionalId).select('-horarios -valoraciones');// no traer horarios, se usara la funcion de administrar horarios aparte
+        const profesional = await Profesional.findById(profesionalId);
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
                 message: 'Perfil profesional no encontrado o no existe'
+            });
+        }
+
+        if (profesional.estado !== 'activo') {
+            return res.status(422).json({
+                ok: false,
+                message: 'El profesional no está activo o se encuentra bloqueado temporalmente.'
             });
         }
 

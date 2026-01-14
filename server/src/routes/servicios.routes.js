@@ -2,9 +2,8 @@ import { Router } from 'express';
 import { 
     crearServicio, 
     obtenerServiciosProfesional, 
-    getServicioPorProfesional, 
     obtenerServiciosUsuario, 
-    traerServicioPorUsuario, 
+    getDetalleServicio,
     responderServicio, 
     cancelarServicio,
     finalizarServicio,
@@ -18,10 +17,9 @@ const router = Router();
 router.post('/', authMiddleware, validateSchema(crearServicioSchema), crearServicio);
 router.get('/profesional', authMiddleware, obtenerServiciosProfesional);
 router.get('/usuario', authMiddleware, obtenerServiciosUsuario);
-router.get('/profesional/:idServicio', authMiddleware, getServicioPorProfesional);
-router.get('/usuario/:idServicio', authMiddleware, traerServicioPorUsuario);
-router.patch('/:idServicio', authMiddleware, validateSchema(responderServicioSchema), responderServicio);
+router.get('/:idServicio', authMiddleware, getDetalleServicio);
 router.patch('/cancelar/:idServicio', authMiddleware, validateSchema(cancelarServicioSchema), cancelarServicio);
 router.patch('/finalizar/:idServicio', authMiddleware, finalizarServicio);
+router.patch('/:idServicio', authMiddleware, validateSchema(responderServicioSchema), responderServicio);
 
 export default router;
