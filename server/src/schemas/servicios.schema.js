@@ -81,7 +81,7 @@ export const responderServicioSchema = z.object({
     accion: 
         z.enum(['aceptada', 'rechazada'], {
             required_error: 'La acción es obligatoria',
-            invalid_type_error: 'La acción debe ser aceptar o rechazar',
+            invalid_type_error: 'La acción debe ser "aceptada" o "rechazada"',
         }),
 });
 
@@ -89,9 +89,10 @@ export const cancelarServicioSchema = z.object({
     motivo: 
         z.string({
             required_error: 'El motivo de cancelación es obligatorio',
+            invalid_type_error: 'El motivo de cancelación es obligatorio', 
         })
-            .min(20, {message: 'El motivo de cancelación debe tener al menos 20 caracteres'})
-            .max(500, {message: 'El motivo de cancelación no puede superar los 500 caracteres'})
+            .min(10, {message: 'El motivo de cancelación debe tener al menos 20 caracteres'})
+            .max(200, {message: 'El motivo de cancelación no puede superar los 500 caracteres'})
             .describe('Motivo de cancelación')
             .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
 });

@@ -197,7 +197,7 @@ export const obtenerServiciosProfesional = async (req, res) => {
         if (!ESTADOS_SERVICIOS.includes(status)) {
             return res.status(400).json({
                 ok: false,
-                message: 'El estado solicitado no es valido'
+                message: 'Estado no válido'
             });
         }
 
@@ -219,38 +219,41 @@ export const obtenerServiciosProfesional = async (req, res) => {
 
         const ahora = new Date();
 
-        const serviciosVencidos = await Servicios.find({
-            profesionalId: profesional._id,
-            estado: 'aceptada',
-            fechaHoraServicio: { $lte: ahora }
-        })
-        .select('_id fechaHoraServicio usuarioId estado valorado')
-        .populate('usuarioId', 'nombre apellido')
-        .sort({ fechaHoraServicio: 1 });
-
-        const servicios = await Servicios.find({ 
+        const queryPrincipal = { 
             profesionalId: profesional._id, 
             estado: status 
-        })
-        .select('_id fechaHoraServicio usuarioId estado valorado')
-        .populate('usuarioId', 'nombre apellido')
-        .sort({ fechaHoraServicio: 1 });
+        };
 
-        if (servicios.length === 0 && serviciosVencidos.length === 0) {
-            return res.status(404).json({
-                ok: false,
-                message: `No tiene ningún servicio en estado '${status}'.`
-            });
+        if (status === 'aceptada') {
+            queryPrincipal.fechaHoraServicio = { $gt: ahora }; 
         }
 
-       return res.status(200).json({
+        const [serviciosVencidos, servicios] = await Promise.all([
+            Servicios.find({
+                profesionalId: profesional._id,
+                estado: 'aceptada',
+                fechaHoraServicio: { $lte: ahora }
+            })
+            .select('_id fechaHoraServicio usuarioId estado valorado')
+            .populate('usuarioId', 'nombre apellido')
+            .sort({ fechaHoraServicio: 1 }),
+
+            Servicios.find(queryPrincipal)
+            .select('_id fechaHoraServicio usuarioId estado valorado')
+            .populate('usuarioId', 'nombre apellido')
+            .sort({ fechaHoraServicio: 1 })
+        ]);
+
+        return res.status(200).json({
             ok: true,
             message: 'Servicios obtenidos exitosamente',
             total: servicios.length,
             data: {
                 alertaVencidos: serviciosVencidos.length > 0,
+                // Ahora "pendientesFinalizar" tiene las aceptadas viejas
                 pendientesFinalizar: serviciosVencidos, 
-                servicios: servicios
+                // Y "servicios" tiene el resto (o las futuras aceptadas)
+                servicios: servicios 
             }
         });
     } catch (error) {
@@ -305,10 +308,11 @@ export const getDetalleServicio = async (req, res) => {
         let respuestaData = {
             servicio: {
                 _id: servicio._id,
-                fecha: servicio.fecha,
+                fecha: servicio.fechaHoraServicio, 
                 estado: servicio.estado,
-                modalidad: servicio.modalidad,
-                direccion: servicio.direccion,
+                descripcion: servicio.descripcion, 
+                direccion: servicio.clienteDireccion, 
+                coordenadas: servicio.coordenadas
             },
             detalles: null,
             rolEnServicio: esCliente ? 'CLIENTE' : 'PROFESIONAL'
@@ -609,9 +613,9 @@ export const finalizarServicio = async (req, res) => {
 
         const profesional = await Profesional.findOne({ usuarioId: userId });
         if (!profesional) {
-            return res.status(404).json({
+            return res.status(403).json({
                 ok: false,
-                message: 'No tienes un perfil de profesional para realizar esta acción.'
+                message: 'No tienes un permisos para realizar esta acción.'
             });
         }
 

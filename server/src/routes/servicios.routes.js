@@ -18,8 +18,8 @@ router.post('/', authMiddleware, validateSchema(crearServicioSchema), crearServi
 router.get('/profesional', authMiddleware, obtenerServiciosProfesional);
 router.get('/usuario', authMiddleware, obtenerServiciosUsuario);
 router.get('/:idServicio', authMiddleware, getDetalleServicio);
-router.patch('/:idServicio', authMiddleware, validateSchema(responderServicioSchema), responderServicio);
 router.patch('/cancelar/:idServicio', authMiddleware, validateSchema(cancelarServicioSchema), cancelarServicio);
 router.patch('/finalizar/:idServicio', authMiddleware, finalizarServicio);
+router.patch('/:idServicio', authMiddleware, validateSchema(responderServicioSchema), responderServicio);
 
 export default router;
