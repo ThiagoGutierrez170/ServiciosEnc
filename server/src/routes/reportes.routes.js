@@ -8,6 +8,6 @@ const router = Router();
 
 router.post('/', authMiddleware, validateSchema(reporteSchema), crearReporte);
 router.get('/', authMiddleware, isAdmin, obtenerReportes);
-router.get('/:id', authMiddleware, isAdmin, obtenerReportePorId);
+router.get('/:idReporte', authMiddleware, isAdmin, obtenerReportePorId);
 
 export default router;
