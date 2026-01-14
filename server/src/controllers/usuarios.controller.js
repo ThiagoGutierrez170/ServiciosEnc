@@ -342,8 +342,7 @@ export const crearApelacion = async (req, res) => {
 
         return res.status(201).json({
             ok: true,
-            message: 'Apelación creada exitosamente',
-            data: nuevaApelacion
+            message: 'Apelación creada exitosamente'
         });
     } catch (error) {
         console.error('Error al crear la apelación:', error);
