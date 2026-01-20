@@ -484,3 +484,19 @@ export const verificarCuenta = async (req, res) => {
         });
     }
 };
+
+export const getMe = async (req, res) => {
+    const user = await Usuario.findById(req.userId).select(
+        '_id nombre apellido email rol verificado estado'
+    );
+
+    if (!user) {
+        return res.status(401).json({ message: 'No autenticado' });
+    }
+
+    res.json({
+        ok: true,
+        user
+    });
+};
+

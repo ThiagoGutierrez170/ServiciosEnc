@@ -29,6 +29,7 @@ export const registerSchema = z.object({
         })
         .min(10, {message: 'El telefono debe tener al menos 10 caracteres'})
         .max(10, {message: 'El telefono no debe exceder los 10 caracteres'})
+        .regex(/^\d+$/, { message: 'El teléfono solo debe contener números' })
         .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
     email:
         z.string({

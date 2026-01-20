@@ -9,7 +9,8 @@ export const getUsuarioPerfil = async (req, res) => {
     // se obtiene el id ya validado en el middleware
     const userId = req.userId;
     try {
-        const usuario = await Usuario.findById(userId).select('-password -codigoVerificacion -codigoVerificacionExpires');
+        const usuario = await Usuario.findById(userId)
+        .select('-password -codigoVerificacion -codigoVerificacionExpires -lastLogin -loginAttempts -verificationAttempts -lockUntil');
         if (!usuario) {
             return res.status(404).json({
                 ok: false,
