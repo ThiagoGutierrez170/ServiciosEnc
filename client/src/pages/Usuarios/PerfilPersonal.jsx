@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usuariosService } from '../../utils/Services/usuarios.service.js';
 import { useAuth } from '../../context/useAuth'; 
+import SubirFotoPerfil from './SubirFotoPerfil.jsx';
 import Swal from 'sweetalert2';
 import { 
     Flag, Calendar, User, Phone, Mail, 
@@ -102,15 +103,31 @@ const PerfilPersonal = () => {
             <div className="bg-white rounded-lg shadow-md overflow-hidden mb-6">
                 <div className="bg-blue-600 h-32 w-full relative">
                     <div className="absolute -bottom-12 left-8">
-                        <div className="w-24 h-24 bg-white rounded-full p-1 shadow-lg">
-                            <div className="w-full h-full bg-gray-200 rounded-full flex items-center justify-center text-gray-500">
+                        
+                        {/* CONTENEDOR DE FOTO CON CLICK */}
+                        <div 
+                            className="w-24 h-24 bg-white rounded-full p-1 shadow-lg cursor-pointer group relative"
+                            onClick={() => setActiveModal('foto')} // <--- ABRE EL MODAL
+                        >
+                            <div className="w-full h-full bg-gray-200 rounded-full flex items-center justify-center text-gray-500 overflow-hidden relative">
                                 {perfil.foto ? (
-                                     <img src={perfil.foto} alt="Perfil" className="w-full h-full rounded-full object-cover" />
+                                     <img src={perfil.foto} alt="Perfil" className="w-full h-full object-cover" />
                                 ) : (
                                     <User size={40} />
                                 )}
+                                
+                                {/* Overlay de "Editar" al pasar el mouse */}
+                                <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full">
+                                    <Edit size={20} className="text-white" />
+                                </div>
+                            </div>
+                            
+                            {/* Icono de camara pequeño flotante (opcional, para indicar que es editable) */}
+                            <div className="absolute bottom-0 right-0 bg-blue-600 text-white p-1 rounded-full border-2 border-white shadow-sm">
+                                <Edit size={12} />
                             </div>
                         </div>
+
                     </div>
                 </div>
                 
@@ -319,6 +336,14 @@ const PerfilPersonal = () => {
                 <CrearApelacion 
                     onClose={() => setActiveModal(null)} 
                     onSuccess={cargarPerfil}
+                />
+            )}
+
+            {activeModal === 'foto' && (
+                <SubirFotoPerfil 
+                    onClose={() => setActiveModal(null)} 
+                    onSuccess={cargarPerfil} 
+                    currentFoto={perfil.foto} 
                 />
             )}
 

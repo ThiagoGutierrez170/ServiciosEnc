@@ -75,6 +75,10 @@ const UsuarioSchema = new Schema({
         type: Date,
         required: [true, 'La fecha de nacimiento es obligatoria'],
     },
+    foto: {
+        type: String,
+        default: "" 
+    },
     fechaDesbloqueo: {
         type: Date,
     },

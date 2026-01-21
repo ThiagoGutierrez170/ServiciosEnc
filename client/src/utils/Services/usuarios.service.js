@@ -11,4 +11,17 @@ export const usuariosService = {
     eliminarPerfil: () => api.delete('/usuarios/perfil'),
 
     crearApelacion: (motivo) => api.post('/usuarios/apelacion', { motivo }),
+
+    subirFoto: (archivo) => {
+        const formData = new FormData();
+        formData.append('foto', archivo);
+
+        return api.post('/usuarios/subir-foto', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+    },
+
+    eliminarFoto: () => api.delete('/usuarios/foto')
 };
