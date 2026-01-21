@@ -15,7 +15,7 @@ const ProtectedRoute = () => {
     return <Navigate to="/login" replace />;
   }
 
-  //si llega a la ruta /verificar-cuenta y si esta verificado redirigir a home
+  //si llega a la ruta verificar-cuenta y si ya esta verificado redirigir a home
   if (location.pathname === '/verificar-cuenta' && user?.verificado) {
     return <Navigate to="/home" replace />;
   }

@@ -1,13 +1,23 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { zodResolver } from '@hookform/resolvers/zod';
+import { registerSchema } from '../../schemas/auth.schema.js';
 import { authService } from '../../utils/Services/auth.service.js';
 import Swal from 'sweetalert2';
+import { AlertCircle } from 'lucide-react';
 
 import VerificarCuentaModal from './VerificarCodigo.jsx'; 
 import CambiarEmailModal from './CambiarCorreo.jsx';
 
 function Registro() {
-    const { register, handleSubmit, formState: { errors } } = useForm();
+    const { 
+        register, 
+        handleSubmit, 
+        formState: { errors } 
+    } = useForm({
+        resolver: zodResolver(registerSchema),
+        mode: "onChange"
+    });
     
     const [step, setStep] = useState('registro'); 
     const [emailRegistrado, setEmailRegistrado] = useState('');
@@ -22,21 +32,29 @@ function Registro() {
             setStep('verificar');
 
             Swal.fire({
-            icon: 'success',
-            title: 'Registro exitoso',
-            text: 'Revisa tu correo para verificar tu cuenta',
+                icon: 'success',
+                title: 'Registro exitoso',
+                text: 'Hemos enviado un código a tu correo.',
+                timer: 2000,
+                showConfirmButton: false
             });
 
         } catch (error) {
             Swal.fire(
-            'Error',
-            error.response?.data?.message || 'Error al registrar',
-            'error'
+                'Error',
+                error.response?.data?.message || 'Error al registrar',
+                'error'
             );
         } finally {
             setLoading(false);
         }
     };
+
+    const ErrorMessage = ({ error }) => error ? (
+        <div className="flex items-center gap-1 mt-1 text-xs text-red-500 font-medium animate-pulse">
+            <AlertCircle size={12} /> <span>{error.message}</span>
+        </div>
+    ) : null;
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
@@ -49,61 +67,67 @@ function Registro() {
                             <div>
                                 <input 
                                     type="text" 
-                                    {...register('nombre', { required: "Requerido" })} 
+                                    {...register('nombre')} 
                                     placeholder="Nombre" 
-                                    className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.nombre ? 'border-red-500' : 'border-gray-300'}`}
+                                    className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.nombre ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                 />
-                                {errors.nombre && <span className="text-xs text-red-500">{errors.nombre.message}</span>}
+                                <ErrorMessage error={errors.nombre} />
                             </div>
                             <div>
                                 <input 
                                     type="text" 
-                                    {...register('apellido', { required: "Requerido" })} 
+                                    {...register('apellido')} 
                                     placeholder="Apellido" 
-                                    className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.apellido ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                 />
+                                <ErrorMessage error={errors.apellido} />
                             </div>
                         </div>
 
-                        <input 
-                            type="text" 
-                            {...register('telefono', { required: "Teléfono requerido" })} 
-                            placeholder="Teléfono" 
-                            className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
+                        <div>
+                            <input 
+                                type="text" 
+                                {...register('telefono')} 
+                                placeholder="Teléfono" 
+                                className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.telefono ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                            />
+                            <ErrorMessage error={errors.telefono} />
+                        </div>
                         
                         <div>
                             <label className="text-xs text-gray-500 ml-1">Fecha de Nacimiento</label>
                             <input 
                                 type="date" 
-                                {...register('fechaNacimiento', { required: "Fecha requerida" })} 
-                                className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                {...register('fechaNacimiento')} 
+                                className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.fechaNacimiento ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                             />
+                            <ErrorMessage error={errors.fechaNacimiento} />
                         </div>
                         
                         <div>
                             <input 
                                 type="email" 
-                                {...register('email', { required: "Email requerido" })} 
+                                {...register('email')} 
                                 placeholder="Correo Electrónico" 
-                                className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.email ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                             />
+                            <ErrorMessage error={errors.email} />
                         </div>
                         
                         <div>
                             <input 
                                 type="password" 
-                                {...register('password', { required: "Requerido", minLength: { value: 6, message: "Mín. 6 caracteres" } })} 
+                                {...register('password')} 
                                 placeholder="Contraseña" 
-                                className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className={`w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.password ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                             />
-                            {errors.password && <span className="text-xs text-red-500">{errors.password.message}</span>}
+                            <ErrorMessage error={errors.password} />
                         </div>
                         
                         <button 
                             type="submit" 
                             disabled={loading}
-                            className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition duration-300 font-semibold disabled:bg-blue-300"
+                            className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition duration-300 font-semibold disabled:bg-blue-300 disabled:cursor-not-allowed"
                         >
                             {loading ? 'Procesando...' : 'Registrarse'}
                         </button>
@@ -117,11 +141,11 @@ function Registro() {
                 {/* --- POP-UPS --- */}
                 {step === 'verificar' && (
                     <VerificarCuentaModal 
-                    email={emailRegistrado}
-                    onVerified={() => {
-                        window.location.href = '/home';
-                    }}
-                    onChangeEmailClick={() => setStep('cambiarEmail')}
+                        email={emailRegistrado}
+                        onVerified={() => {
+                            window.location.href = '/home';
+                        }}
+                        onChangeEmailClick={() => setStep('cambiarEmail')}
                     />
                 )}
 

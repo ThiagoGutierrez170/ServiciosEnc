@@ -10,23 +10,24 @@ const VerificarCuenta = () => {
     if (!user) return null;
 
     return (
-        <>
-        {step === 'verificar' && (
-            <VerificarCuentaModal
-            email={user.email}
-            onVerified={() => window.location.href = '/home'}
-            onChangeEmailClick={() => setStep('cambiarEmail')}
-            />
-        )}
+        <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+            {step === 'verificar' && (
+                <VerificarCuentaModal
+                    email={user.email}
+                    onVerified={() => window.location.href = '/home'}
+                    onChangeEmailClick={() => setStep('cambiarEmail')}
+                    isStandalone={true}
+                />
+            )}
 
-        {step === 'cambiarEmail' && (
-            <CambiarEmailModal
-            currentEmail={user.email}
-            onEmailUpdated={() => setStep('verificar')}
-            onCancel={() => setStep('verificar')}
-            />
-        )}
-        </>
+            {step === 'cambiarEmail' && (
+                <CambiarEmailModal
+                    currentEmail={user.email}
+                    onEmailUpdated={() => setStep('verificar')}
+                    onCancel={() => setStep('verificar')}
+                />
+            )}
+        </div>
     );
 };
 
