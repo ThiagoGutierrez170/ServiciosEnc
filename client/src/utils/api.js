@@ -13,10 +13,17 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    //si la respuesta es 401 redirigir a login
     if (error.response && error.response.status === 401) {
-      if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login';
+      
+      const requestUrl = error.config.url;
+
+      if (requestUrl.includes('/auth/me')) {
+        return Promise.reject(error);
+      }
+
+      const currentPath = window.location.pathname;
+      if (!currentPath.includes('/login') && !currentPath.includes('/registro') && currentPath !== '/') {
+         window.location.href = '/login';
       }
     }
     return Promise.reject(error);
