@@ -1,4 +1,6 @@
 import { Usuario } from '../models/Usuario.model.js'; 
+import { Servicios } from '../models/Servicio.model.js';
+import { Profesional } from '../models/Profesional.model.js';
 import bcrypt from 'bcryptjs';
 import { generateToken } from '../utils/jwt.js';
 import { generarCodigoVerificacion } from '../utils/verificacionCode.js';
@@ -486,17 +488,61 @@ export const verificarCuenta = async (req, res) => {
 };
 
 export const getMe = async (req, res) => {
-    const user = await Usuario.findById(req.userId).select(
-        '_id nombre apellido email rol verificado estado'
-    );
+    try {
+        const userDoc = await Usuario.findById(req.userId).select(
+            '_id nombre apellido email rol verificado estado'
+        );
 
-    if (!user) {
-        return res.status(401).json({ message: 'No autenticado' });
+        if (!userDoc) {
+            return res.status(401).json({ message: 'No autenticado' });
+        }
+
+        const user = userDoc.toObject();
+
+        //variable "historico" para definir si tiene historial de servicios
+        //si tiene historial se servicios no podra eliminar su cuenta
+        const realizoServicios = await Servicios.exists({ usuarioId: user._id });
+        user.historico = !!realizoServicios;
+
+        //buscar si tiene servicios aceptados como cliente
+        const tieneServiciosAceptados = await Servicios.exists({ 
+            usuarioId: user._id, 
+            estado: 'aceptada' 
+        });
+        
+        user.tieneServiciosAceptados = !!tieneServiciosAceptados; 
+
+        //buscar si tiene solicitudes pendientes como profesional
+        if (user.rol === 'profesional') {
+            const perfilProfesional = await Profesional.findOne({ usuarioId: user._id });
+
+            if (perfilProfesional) {
+                const recibioServicios = await Servicios.exists({ 
+                    profesionalId: perfilProfesional._id,
+                });
+
+                if (recibioServicios) {
+                    user.historico = true;
+                }
+
+                const tieneSolicitudesPendientes = await Servicios.exists({ 
+                    profesionalId: perfilProfesional._id,
+                    estado: 'pendiente' 
+                });
+                
+                user.tieneSolicitudesPendientes = !!tieneSolicitudesPendientes;
+            } else {
+                user.tieneSolicitudesPendientes = false;
+            }
+        }
+        
+        res.json({
+            ok: true,
+            user
+        });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ ok: false, message: 'Error al obtener datos del usuario' });
     }
-
-    res.json({
-        ok: true,
-        user
-    });
 };
-
