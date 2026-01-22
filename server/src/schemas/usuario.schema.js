@@ -59,9 +59,10 @@ export const cambiarPasswordSchema = z.object({
 
 export const crearApelacionSchema = z.object({
     motivo: z.string({
-        required_error: 'El motivo de la apelación es obligatorio'
+        required_error: 'El motivo de la apelación es obligatorio',
+        invalid_type_error: 'El motivo debe ser un texto'
     })
-    .min(30, { message: 'El motivo de la apelación debe tener al menos 30 caracteres' })
+    .min(10, { message: 'El motivo de la apelación debe tener al menos 10 caracteres' })
     .max(200, { message: 'El motivo de la apelación no debe exceder los 200 caracteres' })
     .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
 });
