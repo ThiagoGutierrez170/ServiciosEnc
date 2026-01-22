@@ -1,10 +1,11 @@
 import express from 'express';
-import { getAuditLogs, traerDatosUsuario, bloquearDesbloquearUsuario, getApelaciones, responderApelacion } from '../controllers/audit.controller.js';
+import { getAuditLogs, getLogById, traerDatosUsuario, bloquearDesbloquearUsuario, getApelaciones, responderApelacion } from '../controllers/audit.controller.js';
 import { authMiddleware, isAdmin } from '../middlewares/auth.middleware.js';
 
 const router = express.Router();
 
 router.get('/', authMiddleware, isAdmin, getAuditLogs);
+router.get('/logs/:id', authMiddleware, isAdmin, getLogById);
 router.get('/usuario/:id', authMiddleware, isAdmin, traerDatosUsuario);
 router.put('/usuario/:id/bloquear-desbloquear', authMiddleware, isAdmin, bloquearDesbloquearUsuario);
 router.get('/apelaciones', authMiddleware, isAdmin, getApelaciones);

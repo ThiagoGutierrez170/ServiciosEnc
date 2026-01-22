@@ -292,10 +292,10 @@ export const crearApelacion = async (req, res) => {
     const { motivo } = req.body;
 
     try {
-        if (!motivo || motivo.length < 30) {
+        if (!motivo || motivo.length < 10) {
             return res.status(400).json({
                 ok: false,
-                message: 'El motivo de la apelación es requerido y debe tener al menos 30 caracteres'
+                message: 'El motivo de la apelación es requerido y debe tener al menos 10 caracteres'
             });
         }
 

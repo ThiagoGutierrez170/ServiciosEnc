@@ -10,7 +10,7 @@ export const usuariosService = {
 
     eliminarPerfil: () => api.delete('/usuarios/perfil'),
 
-    crearApelacion: (motivo) => api.post('/usuarios/apelacion', { motivo }),
+    crearApelacion: (motivo) => api.post('/usuarios/apelacion', motivo ),
 
     subirFoto: (archivo) => {
         const formData = new FormData();

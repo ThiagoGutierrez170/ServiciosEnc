@@ -23,7 +23,7 @@ api.interceptors.response.use(
 
       const currentPath = window.location.pathname;
       if (!currentPath.includes('/login') && !currentPath.includes('/registro') && currentPath !== '/') {
-         window.location.href = '/login';
+         window.location.href = '/';
       }
     }
     return Promise.reject(error);

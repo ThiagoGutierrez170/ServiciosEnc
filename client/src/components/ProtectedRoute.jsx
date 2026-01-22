@@ -12,7 +12,7 @@ const ProtectedRoute = () => {
 
   //si no esta autenticado redirigir a login
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/" replace />;
   }
 
   //si llega a la ruta verificar-cuenta y si ya esta verificado redirigir a home
