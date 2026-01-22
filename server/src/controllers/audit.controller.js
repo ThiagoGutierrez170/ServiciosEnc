@@ -8,35 +8,41 @@ export const getAuditLogs = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const { actorId, accion, entidad, fechaInicio, fechaFin, search} = req.query;
+    const { actorId, accion, entidad, fechaInicio, fechaFin, search } = req.query;
 
     const query = {};
 
-    if (actorId) {
-        query.usu_id = actorId;
-    }
-    if (accion) {
-        query.accion = accion;
-    }
-    if (entidad) {
-        query.entidad = entidad;
-    }
+    if (actorId) query.usu_id = actorId;
+    if (accion) query.accion = accion;
+    if (entidad) query.entidad = entidad;
 
     if (fechaInicio || fechaFin) {
         query.createdAt = {};
-        if (fechaInicio) {
-            query.createdAt.$gte = new Date(fechaInicio); // Desde esta fecha
-        }
+        if (fechaInicio) query.createdAt.$gte = new Date(fechaInicio);
         if (fechaFin) {
             const endOfDay = new Date(fechaFin);
             endOfDay.setHours(23, 59, 59, 999);
-            query.createdAt.$lte = endOfDay; // Hasta esta fecha
+            query.createdAt.$lte = endOfDay;
         }
     }
 
     if (search) {
         const regex = new RegExp(search, 'i');
-        query.detalles = regex;
+        try {
+            const usuariosEncontrados = await Usuario.find({
+                $or: [{ nombre: regex }, { apellido: regex }, { email: regex }]
+            }).select('_id');
+
+            const idsUsuarios = usuariosEncontrados.map(u => u._id);
+
+            query.$or = [
+                { detalles: regex },
+                { usu_id: { $in: idsUsuarios } }
+            ];
+        } catch (err) {
+            console.error("Error buscando usuarios para log:", err);
+            query.detalles = regex;
+        }
     }
 
     try {
@@ -45,7 +51,7 @@ export const getAuditLogs = async (req, res) => {
             .skip(skip)
             .limit(limit)
             .select('-datos')
-            .populate('usu_id', 'nombre email')
+            .populate('usu_id', 'nombre apellido email rol')
             .exec();
 
         const totalLogs = await AuditLog.countDocuments(query);
@@ -56,19 +62,40 @@ export const getAuditLogs = async (req, res) => {
             message: 'Logs obtenidos exitosamente',
             data: {
                 logs: logs,
-                pagination: {
-                    totalLogs,
-                    currentPage: page,
-                    totalPages,
-                    limit
-                }
+                pagination: { totalLogs, currentPage: page, totalPages, limit }
             }
         });
     } catch (error) {
         console.error('Error al obtener los logs:', error);
+        return res.status(500).json({ ok: false, message: 'Error interno.' });
+    }
+};
+
+export const getLogById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const log = await AuditLog.findById(id)
+            .populate('usu_id', 'nombre apellido email rol')
+            .lean();
+
+        if (!log) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Log de auditoría no encontrado'
+            });
+        }
+
+        return res.status(200).json({
+            ok: true,
+            data: log
+        });
+
+    } catch (error) {
+        console.error('Error al obtener log por ID:', error);
         return res.status(500).json({
             ok: false,
-            message: 'Error interno del servidor al obtener los logs.'
+            message: 'Error interno al obtener el detalle del log.'
         });
     }
 };
@@ -195,7 +222,7 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
         await createLogEvent({
             actorId: adminId,
             accion: 'SEGURIDAD',
-            entidad: 'USUARIO',
+            entidad: 'Usuario',
             objetoId: targetUserId,
             detalles: detallesLog,
             datos:{
@@ -233,14 +260,24 @@ export const getApelaciones = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const estadoFiltro = req.query.estado || 'pendiente';
-    const estadosPermitidos = Array.isArray(req.query.estado) ? req.query.estado : [estadoFiltro];
+    let estadosRaw = req.query.estado || req.query['estado[]'];
+
+    let estadosPermitidos = [];
+
+    if (!estadosRaw) {
+        // Si no llega nada, por defecto se busca las pendientes
+        estadosPermitidos = ['pendiente'];
+    } else if (Array.isArray(estadosRaw)) {
+        // Array de estados
+        estadosPermitidos = estadosRaw;
+    } else {
+        // filtro simple
+        estadosPermitidos = [estadosRaw];
+    }
 
     try {
         const agregationPipeline = [
-            {
-                $unwind: '$apelaciones'
-            },
+            { $unwind: '$apelaciones' },
             {
                 $match: {
                     'apelaciones.estado': { $in: estadosPermitidos }
@@ -260,7 +297,7 @@ export const getApelaciones = async (req, res) => {
                             apellido: '$apellido',
                             email: '$email',
                             rol: '$rol',
-                            estado: '$estado',
+                            estado: '$estado'
                         }
                 }
 
@@ -269,23 +306,20 @@ export const getApelaciones = async (req, res) => {
             { $sort: { fecha: 1}}
         ];
 
-        const apelaciones = await Usuario.aggregate([
-            ...agregationPipeline,
-            { $skip: skip },
-            { $limit: limit }
-        ]);
+        const apelaciones = await Usuario.aggregate(agregationPipeline);
 
-        const totalResult = await Usuario.aggregate([
-            ...agregationPipeline,
+        const countResult = await Usuario.aggregate([
+            { $unwind: '$apelaciones' },
+            { $match: { 'apelaciones.estado': { $in: estadosPermitidos } } },
             { $count: 'total' }
         ]);
 
-        const totalApelaciones = totalResult.length > 0 ? totalResult[0].total : 0;
+        const totalApelaciones = countResult.length > 0 ? countResult[0].total : 0;
         const totalPages = Math.ceil(totalApelaciones / limit);
 
         return res.status(200).json({
             ok: true,
-            message: `Listado de Apelaciones ${estadoFiltro}s, obtenido exitosamente`,
+            message: `Listado de apelaciones obtenido (${estadosPermitidos.join(', ')})`,
             data: {
                 apelaciones,
                 pagination: {
