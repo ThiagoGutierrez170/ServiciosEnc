@@ -25,19 +25,21 @@ const coordenadasSchema = z.object({
     type: 
         z.literal('Point')
             .optional(),
-    coordenadas:
+    coordinates:
         z.tuple([
             z.number(). min(-180).max(180),
             z.number(). min(-90).max(90),
         ]).optional(),
-}).optional().superRefine((data, ctx) => {
-    if (data && data.coordenadas && data.coordenadas.length === 2) {
-        const [lon, lat] = data.coordenadas;
+}).nullable().optional().superRefine((data, ctx) => {
+    if (!data) return;
+
+    if (data.coordinates && data.coordinates.length === 2) {
+        const [lon, lat] = data.coordinates;
         if (lon < MIN_LON || lon > MAX_LON || lat < MIN_LAT || lat > MAX_LAT) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: 'La ubicación seleccionada está fuera del área de cobertura permitida.',
-                path: ['coordenadas']
+                path: ['coordinates']
             });
         }
     }
@@ -65,7 +67,7 @@ export const crearProfesionalSchema = z.object({
                 .regex(telefonoRegex, 'El telefono debe tener 10 dígitos'),
         direccion:
             z.string()
-                .min(1, {message: 'La dirección debe tener al menos 1 caracter'})
+                .min(7, {message: 'La dirección debe tener al menos 7 caracteres'})
                 .max(250, {message: 'La dirección no puede superar los 250 caracteres'})
                 .trim()
                 .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
