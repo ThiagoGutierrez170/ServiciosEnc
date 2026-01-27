@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Home, User, ShieldCheck } from 'lucide-react';
+import { Menu, X, Home, User, ShieldCheck, Search } from 'lucide-react';
 import { useAuth } from '../context/useAuth'; 
 
 const Navbar = () => {
@@ -33,6 +33,14 @@ const Navbar = () => {
                             <Home size={18} />
                             Home
                         </Link>
+
+                        <Link 
+                            to="/buscar-profesionales" 
+                            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center gap-2 ${isActive('/buscar-profesionales')}`}
+                        >
+                            <Search size={18} />
+                            Buscar Profesionales
+                        </Link>
                         
                         <Link 
                             to="/perfil-personal" 
@@ -60,8 +68,6 @@ const Navbar = () => {
                             onClick={() => setIsOpen(!isOpen)}
                             type="button"
                             className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-blue-600 hover:bg-gray-100 focus:outline-none ring-offset-2 focus:ring-2 focus:ring-blue-500"
-                            aria-controls="mobile-menu"
-                            aria-expanded={isOpen}
                         >
                             <span className="sr-only">Abrir menú principal</span>
                             {isOpen ? <X size={24} /> : <Menu size={24} />}
@@ -84,6 +90,15 @@ const Navbar = () => {
                         </Link>
 
                         <Link
+                            to="/buscar-profesionales"
+                            onClick={() => setIsOpen(false)}
+                            className={`block px-3 py-2 rounded-md text-base font-medium flex items-center gap-2 ${isActive('/buscar-profesionales')}`}
+                        >
+                            <Search size={20} />
+                            Buscar Profesionales
+                        </Link>
+
+                        <Link
                             to="/perfil-personal"
                             onClick={() => setIsOpen(false)}
                             className={`block px-3 py-2 rounded-md text-base font-medium flex items-center gap-2 ${isActive('/perfil-personal')}`}
@@ -92,7 +107,6 @@ const Navbar = () => {
                             Perfil
                         </Link>
 
-                        {/* opción, para admin móvil */}
                         {user?.rol === 'admin' && (
                             <Link
                                 to="/admin"

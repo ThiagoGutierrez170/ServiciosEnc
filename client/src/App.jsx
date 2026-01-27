@@ -16,10 +16,16 @@ import Apelaciones from './pages/Auditoria/Apelaciones.jsx'
 import DetalleUsuario from './pages/Auditoria/DetalleUsuario.jsx'
 import DetalleReporte from './pages/Auditoria/DetalleReporte.jsx'
 
+import CrearPerfilProfesional from './pages/Profesionales/CrearPerfilProfesional.jsx'
+import BuscarProfesionales from './pages/Profesionales/BuscarProfesionales.jsx'
+import VisualizarProfesional from './pages/Profesionales/VisualizarProfesional.jsx'
+import PerfilProfesional from './pages/Profesionales/PerfilProfesional.jsx'
+
 import Home from './pages/Home.jsx'
 
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AdminRoute from './components/AdminRoute.jsx'
+import ProfesionalRoute from './components/ProfesionalRoute.jsx'
 
 function App() {
     return (
@@ -31,13 +37,24 @@ function App() {
                     <Route path="/registro" element={<Registro />} />
 
                     <Route element={<ProtectedRoute />}>
+                        <Route path="/verificar-cuenta" element={<VerificarCuenta />} />
+                        
+                        {/* rutas y barra de navegacion para todas las páginas del sistema */}
                         <Route element={<MainLayout />}>
-                            <Route path="/verificar-cuenta" element={<VerificarCuenta />} />
                             <Route path="/home" element={<Home />} />
                             
                             <Route path="/perfil-personal" element={<PerfilPersonal />} />
 
+                            <Route path="/crear-perfil-profesional" element={<CrearPerfilProfesional />} />    
+                            <Route path="/buscar-profesionales" element={<BuscarProfesionales />} />
+                            <Route path="/visualizar-profesional/:id" element={<VisualizarProfesional />} />
+
+                            <Route element={<ProfesionalRoute />}>
+                                <Route path="/perfil-profesional" element={<PerfilProfesional />} />
+
+                            </Route>
                             
+                            {/* rutas y barra de navegacion protegidas para el administrador */}
                             <Route element={<AdminRoute />}>
                                 <Route path="/admin" element={<Dashboard />} />
                                 <Route path="/reportes" element={<Reportes />} />

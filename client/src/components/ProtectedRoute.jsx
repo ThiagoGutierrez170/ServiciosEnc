@@ -21,7 +21,7 @@ const ProtectedRoute = () => {
   }
 
   //si no esta verificado redirigir a verificar-cuenta
-  if (!user?.verificado) {
+  if (!user?.verificado && location.pathname !== '/verificar-cuenta') {
     return <Navigate to="/verificar-cuenta" replace />;
   }
 

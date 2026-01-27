@@ -48,8 +48,11 @@ export const crearProfesional = async (req, res) => {
 
         await nuevoProfesional.save();
 
-        usuario.rol = 'profesional';
-        await usuario.save();
+        // en caso de que sea un admin, no se le cambiara el rol
+        if (usuario.rol !== 'admin') {
+            usuario.rol = 'profesional';
+            await usuario.save();
+        }
 
         await createLogEvent({
             actorId: userId,
@@ -269,7 +272,8 @@ export const getPerfilProfesional = async (req, res) => {
             });
         }
 
-        const profesional = await Profesional.findOne({ usuarioId: userId });
+        const profesional = await Profesional.findOne({ usuarioId: userId })
+            .populate('usuarioId', 'nombre apellido foto email')
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
@@ -335,13 +339,25 @@ export const actualizarPerfilProfesional = async (req, res) => {
             datos_anteriores.direccion = profesional.direccion;
             datos_nuevos.direccion = direccion;
         }
-        if (coordenadas && profesional.coordenadas !== coordenadas) {
-            update.coordenadas = coordenadas;
-            datos_anteriores.coordenadas = profesional.coordenadas;
-            datos_nuevos.coordenadas = coordenadas;
+        if (coordenadas === null) {
+            if (profesional.coordenadas) { 
+                update.coordenadas = undefined; 
+                datos_anteriores.coordenadas = profesional.coordenadas;
+                datos_nuevos.coordenadas = "Eliminadas";
+            }
+        } else if (coordenadas && coordenadas.coordinates && coordenadas.coordinates.length === 2) {
+            const latNew = coordenadas.coordinates[1];
+            const lonNew = coordenadas.coordinates[0];
+            const latOld = profesional.coordenadas?.coordinates?.[1];
+            const lonOld = profesional.coordenadas?.coordinates?.[0];
+
+            if (latNew !== latOld || lonNew !== lonOld) {
+                update.coordenadas = coordenadas;
+                datos_anteriores.coordenadas = profesional.coordenadas;
+                datos_nuevos.coordenadas = coordenadas;
+            }
         }
 
-        // Validación de campos
         if (Object.keys(update).length === 0) {
             return res.status(400).json({
                 ok: false,
@@ -388,34 +404,63 @@ export const actualizarPerfilProfesional = async (req, res) => {
 //listado de profesionales
 export const listarProfesionales = async (req, res) => {
     try {
-        const desde = Number(req.query.desde) || 0;
-        const limite = Number(req.query.limite) || 10;
+        const page = Number(req.query.page) || 1;
+        const limit = Number(req.query.limit) || 10;
+        const skip = (page - 1) * limit;
 
-        const { rubro } = req.query;
+        const { rubro, search } = req.query;
         let filtro = { estado: 'activo'};
 
         if (rubro) {
             filtro.rubro = rubro;
         }
 
+        //filtro de búsqueda por nombre, apellido, descripción o dirección
+        if (search) {
+            const regex = new RegExp(search, 'i');
+
+            const usuariosEncontrados = await Usuario.find({
+                $or: [
+                    { nombre: regex },
+                    { apellido: regex }
+                ]
+            }).select('_id');
+            
+            const userIds = usuariosEncontrados.map(u => u._id);
+
+            filtro = {
+                ...filtro,
+                $or: [
+                    { usuarioId: { $in: userIds } },
+                    { descripcion: regex },
+                    { direccion: regex }
+                ]
+            };
+        }
+
         const [profesionales, total] = await Promise.all([
             Profesional.find(filtro)
-                .populate('usuarioId', 'nombre apellido')
+                .populate('usuarioId', 'nombre apellido foto')
                 // limpiar campos no necesarios para mostrar en la lista
-                .select('-horarios -valoraciones -descripcion') 
-                .skip(desde)
-                .limit(limite),
+                .select('-horarios -__v') 
+                .skip(skip)
+                .limit(limit),
                 Profesional.countDocuments(filtro)
         ]);
+
+        const totalPages = Math.ceil(total / limit);
 
         return res.status(200).json({
             ok: true,
             message: 'Listado de profesionales obtenidos exitosamente',
             data: {
                 profesionales,
-                total,
-                desde,
-                limite
+                pagination: {
+                    total,
+                    totalPages,
+                    currentPage: page,
+                    limit
+                }
             }
         });
     } catch (error) {
@@ -432,7 +477,7 @@ export const visualizarProfesional = async (req, res) => {
     try {
         const profesionalId = req.params.id;
 
-        const profesional = await Profesional.findById(profesionalId);
+        const profesional = await Profesional.findById(profesionalId).populate('usuarioId', 'nombre apellido foto email');
         if (!profesional) {
             return res.status(404).json({
                 ok: false,

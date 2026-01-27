@@ -513,27 +513,29 @@ export const getMe = async (req, res) => {
         user.tieneServiciosAceptados = !!tieneServiciosAceptados; 
 
         //buscar si tiene solicitudes pendientes como profesional
-        if (user.rol === 'profesional') {
-            const perfilProfesional = await Profesional.findOne({ usuarioId: user._id });
+        const perfilProfesional = await Profesional.findOne({ usuarioId: user._id });
+        if (perfilProfesional) {
 
-            if (perfilProfesional) {
-                const recibioServicios = await Servicios.exists({ 
-                    profesionalId: perfilProfesional._id,
-                });
+            user.profesionalId = perfilProfesional._id;
 
-                if (recibioServicios) {
-                    user.historico = true;
-                }
+            const recibioServicios = await Servicios.exists({ 
+                profesionalId: perfilProfesional._id,
+            });
 
-                const tieneSolicitudesPendientes = await Servicios.exists({ 
-                    profesionalId: perfilProfesional._id,
-                    estado: 'pendiente' 
-                });
-                
-                user.tieneSolicitudesPendientes = !!tieneSolicitudesPendientes;
-            } else {
-                user.tieneSolicitudesPendientes = false;
+            if (recibioServicios) {
+                user.historico = true;
             }
+
+            const tieneSolicitudesPendientes = await Servicios.exists({ 
+                profesionalId: perfilProfesional._id,
+                estado: 'pendiente' 
+            });
+            
+            user.tieneSolicitudesPendientes = !!tieneSolicitudesPendientes;
+            
+        } else {
+            user.profesionalId = null;
+            user.tieneSolicitudesPendientes = false;
         }
         
         res.json({
