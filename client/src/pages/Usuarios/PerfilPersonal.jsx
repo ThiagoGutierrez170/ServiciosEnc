@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { usuariosService } from '../../utils/Services/usuarios.service.js';
 import { useAuth } from '../../context/useAuth'; 
 import SubirFotoPerfil from './SubirFotoPerfil.jsx';
@@ -6,7 +7,8 @@ import Swal from 'sweetalert2';
 import { 
     Flag, Calendar, User, Phone, Mail, 
     ShieldAlert, Settings, Key, Trash2, Edit, 
-    ShieldCheck, CheckCircle, LogOut 
+    ShieldCheck, CheckCircle, LogOut,
+    Briefcase
 } from 'lucide-react';
 
 import EditarPerfil from './EditarPerfil';
@@ -15,10 +17,10 @@ import CrearApelacion from './CrearApelacion';
 
 const PerfilPersonal = () => {
     const { logout } = useAuth();
+    const navigate = useNavigate();
     const [perfil, setPerfil] = useState(null);
     const [loading, setLoading] = useState(true);
     
-    //Estado para controlar qué modal está abierto
     const [activeModal, setActiveModal] = useState(null);
 
     useEffect(() => {
@@ -97,6 +99,18 @@ const PerfilPersonal = () => {
     const banderasActivas = perfil.banderas ? perfil.banderas.filter(b => b.estado === 'activa') : [];
     const cuentaLimpia = !estaBloqueado && banderasActivas.length === 0;
 
+    const esProfesional = perfil.profesionalId || perfil.rol === 'profesional';
+
+    const handleProfesionalClick = () => {
+        if (esProfesional) {
+            // Si ya es profesional, ir a ver su perfil profesional
+            navigate('/perfil-profesional'); 
+        } else {
+            // Si no lo es, ir a crear su perfil profesional
+            navigate('/crear-perfil-profesional');
+        }
+    };
+
     return (
         <div className="max-w-4xl mx-auto p-4 sm:p-6 pb-24 relative">
         
@@ -104,10 +118,9 @@ const PerfilPersonal = () => {
                 <div className="bg-blue-600 h-32 w-full relative">
                     <div className="absolute -bottom-12 left-8">
                         
-                        {/* CONTENEDOR DE FOTO CON CLICK */}
                         <div 
                             className="w-24 h-24 bg-white rounded-full p-1 shadow-lg cursor-pointer group relative"
-                            onClick={() => setActiveModal('foto')} // <--- ABRE EL MODAL
+                            onClick={() => setActiveModal('foto')} // abrir modal de subir foto
                         >
                             <div className="w-full h-full bg-gray-200 rounded-full flex items-center justify-center text-gray-500 overflow-hidden relative">
                                 {perfil.foto ? (
@@ -116,13 +129,11 @@ const PerfilPersonal = () => {
                                     <User size={40} />
                                 )}
                                 
-                                {/* Overlay de "Editar" al pasar el mouse */}
                                 <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full">
                                     <Edit size={20} className="text-white" />
                                 </div>
                             </div>
                             
-                            {/* Icono de camara pequeño flotante (opcional, para indicar que es editable) */}
                             <div className="absolute bottom-0 right-0 bg-blue-600 text-white p-1 rounded-full border-2 border-white shadow-sm">
                                 <Edit size={12} />
                             </div>
@@ -147,7 +158,7 @@ const PerfilPersonal = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                {/* Columna Izquierda, Información */}
+                {/* Información */}
                 <div className="space-y-6">
                     
                     <div className="bg-white p-6 rounded-lg shadow-md">
@@ -169,6 +180,30 @@ const PerfilPersonal = () => {
                             </li>
                         </ul>
                     </div>
+
+                    <button
+                        onClick={handleProfesionalClick}
+                        className={`w-full p-4 rounded-lg shadow-md border transition-all flex items-center justify-between group
+                            ${esProfesional 
+                                ? 'bg-gradient-to-r from-blue-600 to-blue-700 border-transparent text-white hover:shadow-lg' 
+                                : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
+                            }`}
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded-lg ${esProfesional ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-600'}`}>
+                                <Briefcase size={24} />
+                            </div>
+                            <div className="text-left">
+                                <span className="block font-bold text-lg leading-tight">
+                                    {esProfesional ? 'Mi Perfil Profesional' : 'Crea tu perfil profesional'}
+                                </span>
+                                <span className={`text-xs ${esProfesional ? 'text-blue-100' : 'text-blue-500'}`}>
+                                    {esProfesional ? 'Gestionar mis servicios y horarios' : 'Crea tu propio perfil y ofrece servicios'}
+                                </span>
+                            </div>
+                        </div>
+                        {!esProfesional && <Edit size={20} className="text-blue-400 group-hover:text-blue-600" />}
+                    </button>
 
                     <div className="bg-white p-6 rounded-lg shadow-md">
                         <h2 className="text-xl font-semibold mb-4 text-gray-700 border-b pb-2 flex items-center gap-2">
@@ -227,7 +262,7 @@ const PerfilPersonal = () => {
                     </div>
                 </div>
 
-                {/* Columna Derecha, Configuración */}
+                {/* Configuración */}
                 <div className="bg-white p-6 rounded-lg shadow-md h-fit">
                     <h2 className="text-xl font-semibold mb-4 text-gray-700 border-b pb-2 flex items-center gap-2">
                         <Settings size={20}/> Configuración
@@ -317,7 +352,7 @@ const PerfilPersonal = () => {
                 </div>
             )}
 
-            {/* --- MODALES --- */}
+            {/* MODALES */}
             {activeModal === 'editar' && (
                 <EditarPerfil 
                     usuario={perfil} 
