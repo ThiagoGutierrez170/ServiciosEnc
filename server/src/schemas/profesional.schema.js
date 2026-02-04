@@ -10,9 +10,9 @@ const rubrosDisponibles = [
         'Jardinero',
 ];
 
-const MIN_LON = -55.95;
+const MIN_LON = -55.90;
 const MAX_LON = -55.75;
-const MIN_LAT = -27.35; 
+const MIN_LAT = -27.37;
 const MAX_LAT = -27.25; 
 
 const telefonoRegex = /^\d{10}$/;

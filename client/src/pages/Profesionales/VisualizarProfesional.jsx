@@ -5,7 +5,7 @@ import Swal from 'sweetalert2';
 import { 
     MapPin, Phone, Clock, Calendar, Briefcase, Star, 
     MessageCircle, ArrowLeft, User, MessageSquare, 
-    ChevronDown, Mail, ExternalLink
+    ChevronDown, Mail, ExternalLink, FileText
 } from 'lucide-react';
 
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
@@ -78,6 +78,12 @@ const VisualizarProfesional = () => {
         const nextPage = pageComentarios + 1;
         setPageComentarios(nextPage);
         fetchComentarios(nextPage);
+    };
+
+    const handleSolicitarServicio = () => {
+        navigate('/crear-servicio', { 
+            state: { profesional: profesional } 
+        });
     };
 
     // Manejar contacto por WhatsApp
@@ -197,10 +203,11 @@ const VisualizarProfesional = () => {
                             </div>
                         </div>
 
-                        {/* Boton para contacto por WhatsApp */}
                         <div className="flex flex-col gap-3 w-full md:w-auto mt-4 md:mt-0">
                             {profesional.telefono && <button onClick={handleWhatsApp} className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition w-full md:w-64"><MessageCircle size={20} /> Contactar por WhatsApp</button>}
-                            
+                            <button onClick={handleSolicitarServicio} className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition w-full md:w-64">
+                                <FileText size={20} /> Solicitar Servicio
+                            </button>
                         </div>
                     </div>
                 </div>
