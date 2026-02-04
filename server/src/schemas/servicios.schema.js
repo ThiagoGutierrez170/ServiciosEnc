@@ -2,13 +2,13 @@ import  { z } from 'zod';
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 
-const MIN_LON = -55.95;
+const MIN_LON = -55.90;
 const MAX_LON = -55.75;
-const MIN_LAT = -27.35; 
+const MIN_LAT = -27.37;
 const MAX_LAT = -27.25; 
 
 const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
-const securityErrorMessage = "No se permiten caracteres especiales (<, >, comillas, llaves)";
+const securityErrorMessage = "No se permiten caracteres especiales";
 
 const coordenadasSchema = z.object({
     type: 
@@ -42,19 +42,17 @@ export const crearServicioSchema = z.object({
         z.string({
             required_error: 'La descripción es obligatoria',
         })
-            .min(50, {message: 'La descripción debe tener al menos 50 caracteres'})
+            .min(10, {message: 'La descripción debe tener al menos 10 caracteres'})
             .max(500, {message: 'La descripción no puede superar los 500 caracteres'})
             .describe('Descripción del servicio solicitado')
             .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
     clienteDireccion:
-        z.string({
-            required_error: 'La dirección del cliente es obligatoria',
-        })
-            .min(20, {message: 'La dirección del cliente debe tener al menos 20 caracter'})
+        z.string()
+            .min(6, {message: 'La dirección del cliente debe tener al menos 6 caracteres'})
             .max(250, {message: 'La dirección del cliente no puede superar los 250 caracteres'})
-            .describe('Dirección del cliente o del lugar donde se realizara el servicio')
             .regex(noSpecialCharsRegex, { message: securityErrorMessage })
-            .optional(),
+            .optional()
+            .or(z.literal('')),
     coordenadas: coordenadasSchema,
     
     fechaHoraServicio: 
@@ -91,7 +89,7 @@ export const cancelarServicioSchema = z.object({
             required_error: 'El motivo de cancelación es obligatorio',
             invalid_type_error: 'El motivo de cancelación es obligatorio', 
         })
-            .min(10, {message: 'El motivo de cancelación debe tener al menos 20 caracteres'})
+            .min(6, {message: 'El motivo de cancelación debe tener al menos 6 caracteres'})
             .max(200, {message: 'El motivo de cancelación no puede superar los 500 caracteres'})
             .describe('Motivo de cancelación')
             .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
