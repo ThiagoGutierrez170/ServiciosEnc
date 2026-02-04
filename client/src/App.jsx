@@ -21,6 +21,11 @@ import BuscarProfesionales from './pages/Profesionales/BuscarProfesionales.jsx'
 import VisualizarProfesional from './pages/Profesionales/VisualizarProfesional.jsx'
 import PerfilProfesional from './pages/Profesionales/PerfilProfesional.jsx'
 
+import CrearServicio from './pages/Servicios/CrearServicio.jsx'
+import SolicitudesRecibidas from './pages/Servicios/SolicitudesRecibidas.jsx'
+import SolicitudesRealizadas from './pages/Servicios/SolicitudesRealizadas.jsx'
+import DetalleSolicitud from './pages/Servicios/DetalleSolicitud.jsx'
+
 import Home from './pages/Home.jsx'
 
 import ProtectedRoute from './components/ProtectedRoute.jsx'
@@ -49,8 +54,14 @@ function App() {
                             <Route path="/buscar-profesionales" element={<BuscarProfesionales />} />
                             <Route path="/visualizar-profesional/:id" element={<VisualizarProfesional />} />
 
+                            <Route path="/crear-servicio" element={<CrearServicio />} />
+                            <Route path="/solicitudes-realizadas" element={<SolicitudesRealizadas />} />
+                            <Route path="/detalle-servicio/:id" element={<DetalleSolicitud />} />
+
                             <Route element={<ProfesionalRoute />}>
                                 <Route path="/perfil-profesional" element={<PerfilProfesional />} />
+                                
+                                <Route path="/solicitudes-recibidas" element={<SolicitudesRecibidas />} />
 
                             </Route>
                             
