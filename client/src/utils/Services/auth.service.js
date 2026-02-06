@@ -16,4 +16,11 @@ export const authService = {
     api.patch('/auth/actualizar-email', { newEmail }),
 
   logout: () => api.post('/auth/logout'),
+
+  recuperarPassword: (email) =>
+    api.post('/auth/recuperar-password', { email }),
+
+  crearNuevaPassword: (data) =>
+    api.post('/auth/crear-nueva-password', data),
+  
 };

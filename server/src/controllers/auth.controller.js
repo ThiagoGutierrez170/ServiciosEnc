@@ -6,6 +6,7 @@ import { generateToken } from '../utils/jwt.js';
 import { generarCodigoVerificacion } from '../utils/verificacionCode.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
+import { enviarCorreoVerificacion } from '../utils/emailService.js';
 
 const MAX_LOGIN_ATTEMPTS = parseInt(process.env.MAX_LOGIN_ATTEMPTS) || 5;
 const LOCK_TIME_MS = parseInt(process.env.LOCK_TIME_MS) || 15 * 60 * 1000; // Lo fijo a 15 minutos
@@ -51,6 +52,8 @@ export const register = async (req, res) => {
 
         //generar codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(email);
+
+        await enviarCorreoVerificacion(email, codigoVerificacion, nombre);
 
         //Crea el nuevo usuario
         const nuevoUsuario = new Usuario({
@@ -102,6 +105,13 @@ export const register = async (req, res) => {
                 ok: false,
                 // Puedes usar un mensaje más amigable o detallado:
                 message: 'El email ya esta registrado.'
+            });
+        }
+
+        if (error.message === 'No se pudo enviar el correo de verificación.') {
+            return res.status(500).json({ 
+                ok: false, 
+                message: 'Error al enviar el correo. Verifica que la dirección sea correcta.' 
             });
         }
 
@@ -294,6 +304,8 @@ export const reenviarCodigo = async (req, res) => {
         // generar y enviar el codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(usuario.email);
 
+        await enviarCorreoVerificacion(usuario.email, codigoVerificacion, usuario.nombre);
+
         usuario.codigoVerificacion = codigoVerificacion;
         usuario.codigoVerificacionExpires = expiraEn;
         usuario.verificationAttempts = 0; // Resetear el contador de intentos fallidos
@@ -348,6 +360,8 @@ export const actualizarEmail = async (req, res) => {
 
         // generar y enviar nuevo codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(newEmail);
+
+        await enviarCorreoVerificacion(newEmail, codigoVerificacion, usuario.nombre);
 
         await createLogEvent({
             actorId: usuario._id,
@@ -487,6 +501,136 @@ export const verificarCuenta = async (req, res) => {
     }
 };
 
+export const recuperarPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({ ok: false, message: 'El email es requerido' });
+        }
+
+        const usuario = await Usuario.findOne({ email });
+        
+        if (!usuario) {
+            return res.status(400).json({ ok: false, message: 'El usuario no existe' });
+        }
+
+        const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(email);
+
+        try {
+            await enviarCorreoVerificacion(email, codigoVerificacion, usuario.nombre);
+        } catch (emailError) {
+            console.error('Fallo al enviar correo de recuperación:', emailError);
+            return res.status(500).json({ 
+                ok: false, 
+                message: 'No se pudo enviar el correo de recuperación.' 
+            });
+        }
+
+        usuario.codigoVerificacion = codigoVerificacion;
+        usuario.codigoVerificacionExpires = expiraEn;
+        usuario.verificationAttempts = 0;
+
+        await usuario.save();
+
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'SEGURIDAD',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Solicitud de recuperación de contraseña enviada.',
+            datos: { email: usuario.email }
+        });
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Código de recuperación enviado a tu correo.',
+        });
+
+    } catch (error) {
+        console.error('Error en recuperarPassword:', error);
+        return res.status(500).json({ ok: false, message: 'Error interno del servidor' });
+    }
+};
+
+export const crearNuevaPassword = async (req, res) => {
+    try {
+        const { email, codigoVerificacion, newPassword } = req.body;
+
+        if (!email || !codigoVerificacion || !newPassword) {
+            return res.status(400).json({ 
+                ok: false, 
+                message: 'Todos los datos son requeridos' 
+            });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({ 
+                ok: false, 
+                message: 'La contraseña debe tener al menos 8 caracteres' 
+            });
+        }
+
+        const usuario = await Usuario.findOne({ email });
+        if (!usuario) {
+            return res.status(400).json({ 
+                ok: false, 
+                message: 'El usuario no existe' 
+            });
+        }
+
+        // verificar expiración
+        if (usuario.codigoVerificacionExpires && new Date() > usuario.codigoVerificacionExpires) {
+            return res.status(400).json({ ok: false, message: 'El código ha expirado. Solicita uno nuevo.' });
+        }
+
+        // verificar límite de intentos
+        if (usuario.verificationAttempts >= MAX_VERIFICATION_ATTEMPTS) {
+            return res.status(429).json({ ok: false, message: 'Demasiados intentos fallidos. Solicita un nuevo código.' });
+        }
+
+        // verificar coincidencia del código
+        if (usuario.codigoVerificacion !== String(codigoVerificacion)) {
+            usuario.verificationAttempts += 1;
+            await usuario.save();
+            
+            const intentosRestantes = MAX_VERIFICATION_ATTEMPTS - usuario.verificationAttempts;
+            return res.status(400).json({ 
+                ok: false, 
+                message: `Código incorrecto. Intentos restantes: ${intentosRestantes}` 
+            });
+        }
+
+        usuario.password = newPassword; 
+        
+        //se limpia la base de datos de los campos de verificación
+        usuario.codigoVerificacion = undefined;
+        usuario.codigoVerificacionExpires = undefined;
+        usuario.verificationAttempts = 0;
+        usuario.loginAttempts = 0;
+        usuario.lockUntil = null;
+
+        await usuario.save();
+
+        await createLogEvent({
+            actorId: usuario._id,
+            accion: 'ACTUALIZACION',
+            entidad: 'Usuario',
+            objetoId: usuario._id,
+            detalles: 'Contraseña restablecida exitosamente mediante código.',
+        });
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.',
+        });
+
+    } catch (error) {
+        console.error('Error en crearNuevaPassword:', error);
+        return res.status(500).json({ ok: false, message: 'Error interno del servidor' });
+    }
+};
+
 export const getMe = async (req, res) => {
     try {
         const userDoc = await Usuario.findById(req.userId).select(
@@ -499,8 +643,6 @@ export const getMe = async (req, res) => {
 
         const user = userDoc.toObject();
 
-        //variable "historico" para definir si tiene historial de servicios
-        //si tiene historial se servicios no podra eliminar su cuenta
         const realizoServicios = await Servicios.exists({ usuarioId: user._id });
         user.historico = !!realizoServicios;
 
