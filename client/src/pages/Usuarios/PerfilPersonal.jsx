@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usuariosService } from '../../utils/Services/usuarios.service.js';
+import { authService } from '../../utils/Services/auth.service.js';
 import { useAuth } from '../../context/useAuth'; 
 import SubirFotoPerfil from './SubirFotoPerfil.jsx';
 import Swal from 'sweetalert2';
@@ -8,7 +9,8 @@ import {
     Flag, Calendar, User, Phone, Mail, 
     ShieldAlert, Settings, Key, Trash2, Edit, 
     ShieldCheck, CheckCircle, LogOut,
-    Briefcase
+    Briefcase,
+    AtSign
 } from 'lucide-react';
 
 import EditarPerfil from './EditarPerfil';
@@ -16,7 +18,7 @@ import CambiarContraseña from './CambiarContraseña';
 import CrearApelacion from './CrearApelacion';
 
 const PerfilPersonal = () => {
-    const { logout } = useAuth();
+    const { logout } = useAuth(); 
     const navigate = useNavigate();
     const [perfil, setPerfil] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -63,7 +65,7 @@ const PerfilPersonal = () => {
                     'Tu cuenta ha sido eliminada correctamente.',
                     'success'
                 );
-                logout(); //cierra sesion y redirije a login
+                logout(); 
             } catch (error) {
                 Swal.fire(
                     'Error', 
@@ -74,9 +76,53 @@ const PerfilPersonal = () => {
         }
     };
 
+    const handleCambiarEmail = async () => {
+        const { value: newEmail } = await Swal.fire({
+            title: 'Actualizar Correo',
+            input: 'email',
+            inputLabel: 'Ingresa tu nueva dirección de correo electrónico',
+            inputPlaceholder: 'nuevo@ejemplo.com',
+            showCancelButton: true,
+            confirmButtonText: 'Actualizar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#3B82F6',
+            inputValidator: (value) => {
+                if (!value) {
+                    return 'Debes ingresar un correo válido';
+                }
+            }
+        });
+
+        if (newEmail) {
+            Swal.fire({
+                title: 'Enviando código...',
+                text: 'Por favor espera mientras verificamos la dirección.',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            try {
+                await authService.actualizarEmail(newEmail);
+                await Swal.fire({
+                    title: '¡Correo Enviado!',
+                    text: `Se ha enviado un código de verificación a ${newEmail}.`,
+                    icon: 'success',
+                    confirmButtonText: 'Ingresar Código'
+                });
+                window.location.reload();
+                
+            } catch (error) {
+                console.error("Error al actualizar email:", error);
+                Swal.close(); 
+            }
+        }
+    };
+
     const mostrarInfoBandera = (bandera) => {
         Swal.fire({
-            title: '⚠️ Advertencia de Conducta',
+            title: 'Advertencia de Conducta',
             html: `
                 <div class="text-left">
                     <p class="mb-4"><strong>Motivo:</strong> ${bandera.motivo}</p>
@@ -103,10 +149,8 @@ const PerfilPersonal = () => {
 
     const handleProfesionalClick = () => {
         if (esProfesional) {
-            // Si ya es profesional, ir a ver su perfil profesional
             navigate('/perfil-profesional'); 
         } else {
-            // Si no lo es, ir a crear su perfil profesional
             navigate('/crear-perfil-profesional');
         }
     };
@@ -120,7 +164,7 @@ const PerfilPersonal = () => {
                         
                         <div 
                             className="w-24 h-24 bg-white rounded-full p-1 shadow-lg cursor-pointer group relative"
-                            onClick={() => setActiveModal('foto')} // abrir modal de subir foto
+                            onClick={() => setActiveModal('foto')} 
                         >
                             <div className="w-full h-full bg-gray-200 rounded-full flex items-center justify-center text-gray-500 overflow-hidden relative">
                                 {perfil.foto ? (
@@ -283,6 +327,19 @@ const PerfilPersonal = () => {
                         </button>
 
                         <button 
+                            onClick={handleCambiarEmail}
+                            className="flex items-center justify-between w-full p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition group"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg group-hover:bg-indigo-600 group-hover:text-white transition">
+                                    <AtSign size={20} />
+                                </div>
+                                <span className="font-medium text-gray-700">Cambiar Correo</span>
+                            </div>
+                            <span className="text-gray-400 text-sm">Actualizar</span>
+                        </button>
+
+                        <button 
                             onClick={() => setActiveModal('password')}
                             className="flex items-center justify-between w-full p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition group"
                         >
@@ -337,7 +394,6 @@ const PerfilPersonal = () => {
                 </div>
             </div>
 
-            {/* banderas flotantes (banderas de infracción)*/}
             {banderasActivas.length > 0 && (
                 <div className="fixed bottom-6 right-6 flex flex-col items-end gap-2 z-40">
                     {banderasActivas.map((bandera, index) => (
@@ -352,7 +408,6 @@ const PerfilPersonal = () => {
                 </div>
             )}
 
-            {/* MODALES */}
             {activeModal === 'editar' && (
                 <EditarPerfil 
                     usuario={perfil} 

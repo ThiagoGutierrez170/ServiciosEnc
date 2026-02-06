@@ -179,146 +179,148 @@ const EditarPerfilProfesional = ({ perfil, onClose, onSuccess }) => {
     };
 
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
-            <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl my-8 animate-fade-in-up">
-                
-                <div className="bg-blue-600 p-4 flex justify-between items-center text-white rounded-t-xl sticky top-0 z-10">
-                    <h2 className="text-lg font-bold flex items-center gap-2">
-                        <Briefcase size={20} /> Editar Perfil Profesional
-                    </h2>
-                    <button onClick={onClose} className="hover:bg-blue-700 p-1 rounded-full transition">
-                        <X size={20} />
-                    </button>
-                </div>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm">
+            <div className="flex min-h-full items-center justify-center p-4">
 
-                <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-5">
+                <div className="relative w-full max-w-2xl bg-white rounded-xl shadow-xl animate-fade-in-up">
                     
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Rubro</label>
-                            <div className="relative">
-                                <select {...register('rubro')} className="w-full pl-3 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none appearance-none bg-white">
-                                    {RUBROS.map(r => <option key={r} value={r}>{r}</option>)}
-                                </select>
-                                <Briefcase className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={16} />
-                            </div>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
-                            <div className="relative">
-                                <input type="text" {...register('telefono')} className="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                <Phone className="absolute left-3 top-3 text-gray-400" size={18} />
-                            </div>
-                            {errors.telefono && <p className="text-red-500 text-xs mt-1">{errors.telefono.message}</p>}
-                        </div>
+                    <div className="sticky top-0 z-10 bg-blue-600 p-4 flex justify-between items-center text-white rounded-t-xl">
+                        <h2 className="text-lg font-bold flex items-center gap-2">
+                            <Briefcase size={20} /> Editar Perfil Profesional
+                        </h2>
+                        <button onClick={onClose} className="hover:bg-blue-700 p-1 rounded-full transition">
+                            <X size={20} />
+                        </button>
                     </div>
 
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Dirección / Zona</label>
-                        <div className="relative">
-                            <input type="text" {...register('direccion')} className="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                            <MapPin className="absolute left-3 top-3 text-gray-400" size={18} />
-                        </div>
-                        {errors.direccion && <p className="text-red-500 text-xs mt-1">{errors.direccion.message}</p>}
-                    </div>
-
-                    {/* Mapa y geolocalización */}
-                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                        <div className="flex justify-between items-center flex-wrap gap-2 mb-3">
+                    <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                                <p className="text-sm font-bold text-gray-700">Ubicación del Local</p>
-                                <p className="text-xs text-gray-500">Haz clic en el mapa o usa el botón GPS</p>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Rubro</label>
+                                <div className="relative">
+                                    <select {...register('rubro')} className="w-full pl-3 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none appearance-none bg-white">
+                                        {RUBROS.map(r => <option key={r} value={r}>{r}</option>)}
+                                    </select>
+                                    <Briefcase className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={16} />
+                                </div>
                             </div>
-                            
-                            <div className="flex gap-2">
-                                {coordenadasWatch && coordenadasWatch.coordinates && (
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+                                <div className="relative">
+                                    <input type="text" {...register('telefono')} className="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+                                    <Phone className="absolute left-3 top-3 text-gray-400" size={18} />
+                                </div>
+                                {errors.telefono && <p className="text-red-500 text-xs mt-1">{errors.telefono.message}</p>}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Dirección / Zona</label>
+                            <div className="relative">
+                                <input type="text" {...register('direccion')} className="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+                                <MapPin className="absolute left-3 top-3 text-gray-400" size={18} />
+                            </div>
+                            {errors.direccion && <p className="text-red-500 text-xs mt-1">{errors.direccion.message}</p>}
+                        </div>
+
+                        {/* mapa y geolocalización */}
+                        <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <div className="flex justify-between items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <p className="text-sm font-bold text-gray-700">Ubicación del Local</p>
+                                    <p className="text-xs text-gray-500">Haz clic en el mapa o usa el botón GPS</p>
+                                </div>
+                                
+                                <div className="flex gap-2">
+                                    {coordenadasWatch && coordenadasWatch.coordinates && (
+                                        <button
+                                            type="button"
+                                            onClick={handleRemoveLocation}
+                                            className="px-3 py-1.5 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50 flex items-center gap-2 text-xs transition"
+                                        >
+                                            <Trash2 size={14} /> Borrar
+                                        </button>
+                                    )}
+
                                     <button
                                         type="button"
-                                        onClick={handleRemoveLocation}
-                                        className="px-3 py-1.5 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50 flex items-center gap-2 text-xs transition"
+                                        onClick={handleGetLocation}
+                                        className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 flex items-center gap-2 text-xs transition"
                                     >
-                                        <Trash2 size={14} /> Borrar
+                                        <Crosshair size={14} /> Mi Ubicación
                                     </button>
-                                )}
-
-                                <button
-                                    type="button"
-                                    onClick={handleGetLocation}
-                                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 flex items-center gap-2 text-xs transition"
-                                >
-                                    <Crosshair size={14} /> Mi Ubicación
-                                </button>
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="h-48 w-full rounded-lg overflow-hidden border border-gray-300 relative z-0">
-                            <MapContainer 
-                                center={mapPosition || defaultCenter} 
-                                zoom={13} 
-                                style={{ height: '100%', width: '100%' }}
-                            >
-                                <TileLayer
-                                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                                />
-                                <LocationMarker 
-                                    position={mapPosition} 
-                                    setPosition={setMapPosition} 
-                                    setValue={setValue} 
-                                />
-                            </MapContainer>
-                        </div>
-                        
-                        {coordenadasWatch && coordenadasWatch.coordinates && (
-                            <p className="text-xs text-green-600 mt-2 font-mono flex items-center gap-1">
-                                <MapPin size={12}/>
-                                Lat: {coordenadasWatch.coordinates[1].toFixed(5)}, 
-                                Lon: {coordenadasWatch.coordinates[0].toFixed(5)}
-                            </p>
-                        )}
-
-                        {errors.coordenadas && (
-                            <p className="text-red-500 text-xs mt-2 flex items-center gap-1">
-                                <AlertTriangle size={12}/> {errors.coordenadas.message || 'Error en ubicación'}
-                            </p>
-                        )}
-                        {geoError && <p className="text-red-500 text-xs mt-1">{geoError}</p>}
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Descripción del Servicio</label>
-                        <textarea rows="5" {...register('descripcion')} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
-                        <div className="flex justify-end mt-1">
-                            <p className={`text-xs ${errors.descripcion ? 'text-red-500' : 'text-gray-400'}`}>
-                                {(watch('descripcion') || '').length}/500
-                            </p>
-                        </div>
-                        {errors.descripcion && <p className="text-red-500 text-xs mt-1">{errors.descripcion.message}</p>}
-                    </div>
-
-                    <div className="flex gap-3 pt-2 border-t mt-4">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium"
-                        >
-                            Cancelar
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={loading || !isDirty}
-                            className={`flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg shadow transition flex justify-center items-center gap-2 font-bold
-                                ${loading || !isDirty ? 'opacity-50 cursor-not-allowed' : ''}`}
-                        >
-                            {loading ? 'Guardando...' : (
-                                <>
-                                    <Save size={18} /> Guardar Cambios
-                                </>
+                            <div className="h-48 w-full rounded-lg overflow-hidden border border-gray-300 relative z-0">
+                                <MapContainer 
+                                    center={mapPosition || defaultCenter} 
+                                    zoom={13} 
+                                    style={{ height: '100%', width: '100%' }}
+                                >
+                                    <TileLayer
+                                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                    />
+                                    <LocationMarker 
+                                        position={mapPosition} 
+                                        setPosition={setMapPosition} 
+                                        setValue={setValue} 
+                                    />
+                                </MapContainer>
+                            </div>
+                            
+                            {coordenadasWatch && coordenadasWatch.coordinates && (
+                                <p className="text-xs text-green-600 mt-2 font-mono flex items-center gap-1">
+                                    <MapPin size={12}/>
+                                    Lat: {coordenadasWatch.coordinates[1].toFixed(5)}, 
+                                    Lon: {coordenadasWatch.coordinates[0].toFixed(5)}
+                                </p>
                             )}
-                        </button>
-                    </div>
 
-                </form>
+                            {errors.coordenadas && (
+                                <p className="text-red-500 text-xs mt-2 flex items-center gap-1">
+                                    <AlertTriangle size={12}/> {errors.coordenadas.message || 'Error en ubicación'}
+                                </p>
+                            )}
+                            {geoError && <p className="text-red-500 text-xs mt-1">{geoError}</p>}
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Descripción del Servicio</label>
+                            <textarea rows="5" {...register('descripcion')} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                            <div className="flex justify-end mt-1">
+                                <p className={`text-xs ${errors.descripcion ? 'text-red-500' : 'text-gray-400'}`}>
+                                    {(watch('descripcion') || '').length}/500
+                                </p>
+                            </div>
+                            {errors.descripcion && <p className="text-red-500 text-xs mt-1">{errors.descripcion.message}</p>}
+                        </div>
+
+                        <div className="flex gap-3 pt-2 border-t mt-4">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={loading || !isDirty}
+                                className={`flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg shadow transition flex justify-center items-center gap-2 font-bold
+                                    ${loading || !isDirty ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            >
+                                {loading ? 'Guardando...' : (
+                                    <>
+                                        <Save size={18} /> Guardar Cambios
+                                    </>
+                                )}
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
             </div>
         </div>
     );
