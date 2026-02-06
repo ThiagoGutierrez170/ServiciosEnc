@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
-
 const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
 const securityErrorMessage = "No se permiten caracteres especiales";
 
@@ -19,19 +18,37 @@ export const crearValoracionSchema = z.object({
 
     comentario: z.string()
         .trim()
-        .min(10, { message: 'El comentario debe tener al menos 10 caracteres' })
         .max(500, { message: 'El comentario no debe exceder los 500 caracteres' })
-        .regex(noSpecialCharsRegex, { message: securityErrorMessage })
         .optional()
-        .or(z.literal('')),
+        .default("") 
 })
 .superRefine((data, ctx) => {
-    // si la calificación es 1 o 2, el comentario es obligatorio
-    if (data.calificacion <= 2) {
-        if (!data.comentario || data.comentario.length < 10) {
+    const { calificacion, comentario } = data;
+    if (comentario.length > 0) {
+        if (!noSpecialCharsRegex.test(comentario)) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: "Para calificaciones bajas (1 o 2 estrellas), debes escribir un comentario de al menos 10 caracteres.",
+                message: securityErrorMessage,
+                path: ["comentario"]
+            });
+        }
+    }
+
+    if (calificacion <= 2) {
+        // mala calificación (1-2), el comentario es obligatorio
+        if (comentario.length < 10) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Para calificaciones bajas (1 o 2 estrellas), debes escribir un comentario de al menos 10 caracteres explicativo.",
+                path: ["comentario"]
+            });
+        }
+    } else {
+        // buena calificación (3-5) el comentario es opcional
+        if (comentario.length > 0 && comentario.length < 5) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Tu comentario es muy corto. Escribe al menos 5 caracteres o déjalo vacío.",
                 path: ["comentario"]
             });
         }

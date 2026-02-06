@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
-
 const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
 const securityErrorMessage = "No se permiten caracteres especiales";
 
@@ -19,19 +18,39 @@ export const crearValoracionSchema = z.object({
 
     comentario: z.string()
         .trim()
-        .min(10, { message: 'El comentario debe tener al menos 10 caracteres' })
         .max(500, { message: 'El comentario no debe exceder los 500 caracteres' })
-        .regex(noSpecialCharsRegex, { message: securityErrorMessage })
         .optional()
-        .or(z.literal('')),
+        .default('') 
 })
 .superRefine((data, ctx) => {
-    // si la calificación es 1 o 2, el comentario es obligatorio
-    if (data.calificacion <= 2) {
-        if (!data.comentario || data.comentario.length < 10) {
+    const { calificacion, comentario } = data;
+    const comentarioLimpio = comentario || "";
+
+    if (comentarioLimpio.length > 0) {
+        if (!noSpecialCharsRegex.test(comentarioLimpio)) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: securityErrorMessage,
+                path: ["comentario"]
+            });
+        }
+    }
+
+    if (calificacion <= 2) {
+        // calificación baja (1-2), el comentario es obligatorio
+        if (comentarioLimpio.length < 10) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: "Para calificaciones bajas (1 o 2 estrellas), debes escribir un comentario de al menos 10 caracteres.",
+                path: ["comentario"]
+            });
+        }
+    } else {
+        // calificación buena (3-5) el comentario es opcional pero si se escribe debe tener al menos 10 caracteres
+        if (comentarioLimpio.length > 0 && comentarioLimpio.length < 10) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "El comentario es muy corto (mínimo 10 caracteres) o déjalo vacío.",
                 path: ["comentario"]
             });
         }
