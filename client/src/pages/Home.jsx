@@ -3,7 +3,6 @@ import { useAuth } from '../context/useAuth';
 import { 
     Search, 
     Calendar, 
-    Briefcase, 
     ClipboardList,
     User,
     Inbox,
@@ -106,15 +105,7 @@ const Home = () => {
                                     <span className="text-sm font-semibold text-gray-700 group-hover:text-blue-700 z-10">Perfil Profesional</span>
                                 </Link>
                             </>
-                        ) : (
-                            <Link to="/crear-perfil-profesional" className="bg-gradient-to-br from-gray-800 to-gray-900 p-5 rounded-2xl shadow-md text-white hover:shadow-xl transition flex flex-col items-center justify-center gap-3 text-center group transform hover:-translate-y-1 relative overflow-hidden">
-                                <div className="absolute top-0 left-0 w-full h-full bg-white/5 opacity-0 group-hover:opacity-100 transition"></div>
-                                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center group-hover:scale-110 transition backdrop-blur-sm shadow-inner">
-                                    <Briefcase size={24}/>
-                                </div>
-                                <span className="text-sm font-bold">Crear Perfil Profesional</span>
-                            </Link>
-                        )}
+                        ) : null}
 
                     </div>
                 </div>
