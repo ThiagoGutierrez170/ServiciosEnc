@@ -2,6 +2,12 @@ import { Servicios } from '../models/Servicio.model.js';
 import { Usuario } from '../models/Usuario.model.js';
 import { Profesional } from '../models/Profesional.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
+import {
+    enviarNotificacionNuevaSolicitud,
+    enviarNotificacionRespuestaSolicitud,
+    enviarNotificacionCancelacion
+} from '../utils/emailService.js';
+
 
 const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
@@ -91,7 +97,9 @@ export const crearServicio = async (req, res) => {
             fechaHoraServicio 
         } = req.body;
 
-        const profesional = await Profesional.findById(profesionalId);
+        const profesional = await Profesional.findById(profesionalId)
+            .populate('usuarioId');
+
         if (!profesional) {
             return res.status(404).json({
                 ok: false,
@@ -99,7 +107,7 @@ export const crearServicio = async (req, res) => {
             });
         }
 
-        if (profesional.usuarioId.toString() === userId) {
+        if (profesional.usuarioId._id.toString() === userId) {
             return res.status(422).json({
                 ok: false,
                 message: 'No puedes solicitar un servicio a tu propio perfil de profesional.'
@@ -159,6 +167,18 @@ export const crearServicio = async (req, res) => {
         });
 
         await nuevoServicio.save();
+
+        try {
+            await enviarNotificacionNuevaSolicitud(
+                profesional.usuarioId.email, // Email del profesional
+                profesional.usuarioId.nombre, // Nombre del profesional
+                usuario.nombre + ' ' + usuario.apellido, // Nombre del cliente
+                fechaHoraServicio,
+                descripcion
+            );
+        } catch (emailError) {
+            console.error("Error enviando email al profesional:", emailError);
+        }
 
         await createLogEvent({
             actorId: userId,
@@ -486,7 +506,8 @@ export const responderServicio = async (req, res) => {
             });
         }
 
-        const servicio = await Servicios.findById(idServicio);
+        const servicio = await Servicios.findById(idServicio)
+            .populate('usuarioId'); //se oobtiene para el email del cliente
 
         if (!servicio) {
             return res.status(404).json({
@@ -521,6 +542,19 @@ export const responderServicio = async (req, res) => {
         let nuevoEstado = accion === 'aceptada' ? 'aceptada' : 'rechazada';
         servicio.estado = nuevoEstado;
         await servicio.save();
+
+        try {
+            const usuarioProfesional = await Usuario.findById(userId);
+            
+            await enviarNotificacionRespuestaSolicitud(
+                servicio.usuarioId.email, // Email del cliente (obtenido de la solicitud)
+                servicio.usuarioId.nombre, // Nombre del cliente
+                usuarioProfesional.nombre + ' ' + usuarioProfesional.apellido, // Nombre del profesional
+                nuevoEstado // si fue aceptada o rechazada
+            );
+        } catch (emailError) {
+            console.error("Error enviando email al cliente:", emailError);
+        }
 
         await createLogEvent({
             actorId: userId, //id del usuario del profesional
@@ -562,21 +596,26 @@ export const cancelarServicio = async (req, res) => {
         const { idServicio } = req.params;
         const { motivo } = req.body;
 
-        const servicio = await Servicios.findById(idServicio);
+        const servicio = await Servicios.findById(idServicio)
+            .populate('usuarioId') 
+            .populate({
+                path: 'profesionalId',
+                populate: { path: 'usuarioId' } 
+            });
 
         if (!servicio) {
-            return res.status(404).json({
-                ok: false,
-                message: 'Servicio no encontrado'
-            });
+            return res.status(404).json({ ok: false, message: 'Servicio no encontrado' });
         }
 
         const estadoAnterior = servicio.estado;
 
-        const esCliente = servicio.usuarioId.toString() === userId.toString();
+        const esCliente = servicio.usuarioId._id.toString() === userId.toString();
+        
         let esProfesional = false;
+        
         const profesional = await Profesional.findOne({ usuarioId: userId });
-        if (profesional && servicio.profesionalId.toString() === profesional._id.toString()) {
+        
+        if (profesional && servicio.profesionalId._id.toString() === profesional._id.toString()) {
             esProfesional = true;
         }
 
@@ -587,7 +626,6 @@ export const cancelarServicio = async (req, res) => {
             });
         }
 
-        // solo se podra cancelar un servicio que este pendiente o aceptada
         const estadosPermitidos = ['pendiente', 'aceptada'];
         if (!estadosPermitidos.includes(servicio.estado)) {
             return res.status(400).json({
@@ -597,10 +635,30 @@ export const cancelarServicio = async (req, res) => {
         }
 
         servicio.estado = 'cancelado';
-
         servicio.motivoCancelacion = motivo;
         servicio.canceladoPor = userId;
+
         await servicio.save();
+
+        try {
+            if (esCliente) {
+                await enviarNotificacionCancelacion(
+                    servicio.profesionalId.usuarioId.email, 
+                    servicio.profesionalId.usuarioId.nombre, 
+                    servicio.usuarioId.nombre + ' ' + servicio.usuarioId.apellido, 
+                    motivo
+                );
+            } else {
+                await enviarNotificacionCancelacion(
+                    servicio.usuarioId.email, 
+                    servicio.usuarioId.nombre, 
+                    servicio.profesionalId.usuarioId.nombre + ' ' + servicio.profesionalId.usuarioId.apellido, 
+                    motivo
+                );
+            }
+        } catch (emailError) {
+            console.error("Error enviando email de cancelación:", emailError);
+        }
 
         await createLogEvent({
             actorId: userId,
@@ -609,8 +667,8 @@ export const cancelarServicio = async (req, res) => {
             objetoId: idServicio,
             detalles: `Servicio cancelado por ${userId}. Motivo: ${motivo}`,
             datos: {
-                estadoAnterior: estadoAnterior,
-                motivo: motivo,
+                estadoAnterior,
+                motivo,
                 usuarioCancelado: esCliente ? 'cliente' : 'profesional',
                 usuarioCanceladoId: userId,
             }
@@ -623,16 +681,9 @@ export const cancelarServicio = async (req, res) => {
     } catch (error) {
         console.error('Error al cancelar el servicio:', error);
         if (error.name === 'CastError') {
-            return res.status(400).json({
-                ok: false,
-                message: 'ID de servicio inválido.'
-            });
+            return res.status(400).json({ ok: false, message: 'ID de servicio inválido.' });
         }
-
-        return res.status(500).json({
-            ok: false,
-            message: 'Error interno del servidor al cancelar el servicio.'
-        });
+        return res.status(500).json({ ok: false, message: 'Error interno.' });
     }
 };
 

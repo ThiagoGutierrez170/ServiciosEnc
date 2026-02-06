@@ -106,9 +106,15 @@ const SolicitudesRealizadas = () => {
     };
 
     const ServiceCard = ({ servicio, esValoracion = false }) => {
-        const profesional = servicio.profesionalId?.usuarioId || {};
-        const rubro = servicio.profesionalId?.rubro || 'General';
-        const fecha = new Date(servicio.fechaHoraServicio);
+        const profesionalData = servicio.profesionalId || {};
+        const usuarioProfesional = profesionalData.usuarioId || {};
+        
+        const nombre = usuarioProfesional.nombre || 'Usuario';
+        const apellido = usuarioProfesional.apellido || 'Desconocido';
+        const foto = usuarioProfesional.foto || null;
+        const rubro = profesionalData.rubro || 'General';
+        
+        const fecha = servicio.fechaHoraServicio ? new Date(servicio.fechaHoraServicio) : new Date();
 
         return (
             <div className={`bg-white rounded-xl shadow-sm border p-5 transition-all hover:shadow-md flex flex-col justify-between h-full
@@ -118,15 +124,15 @@ const SolicitudesRealizadas = () => {
                     <div className="flex justify-between items-start mb-4">
                         <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-full bg-gray-100 overflow-hidden border border-gray-200 flex-shrink-0">
-                                {profesional.foto ? (
-                                    <img src={profesional.foto} alt="Pro" className="w-full h-full object-cover" />
+                                {foto ? (
+                                    <img src={foto} alt="Pro" className="w-full h-full object-cover" />
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center text-gray-400"><User size={20}/></div>
                                 )}
                             </div>
                             <div>
                                 <h3 className="font-bold text-gray-800 text-sm sm:text-base line-clamp-1">
-                                    {profesional.nombre} {profesional.apellido}
+                                    {nombre} {apellido}
                                 </h3>
                                 <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-xs font-medium border border-blue-100">
                                     <Briefcase size={10} /> {rubro}
@@ -155,7 +161,7 @@ const SolicitudesRealizadas = () => {
                         </div>
                         <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
                             <p className="text-gray-600 text-sm line-clamp-2 italic">
-                                "{servicio.descripcion}"
+                                "{servicio.descripcion || 'Sin descripción'}"
                             </p>
                         </div>
                     </div>

@@ -7,8 +7,8 @@ import serviciosService from '../../utils/Services/servicios.service';
 import { crearServicioSchema } from '../../schemas/servicios.schema.js'; 
 
 import { 
-    Calendar, MapPin, FileText, Send, User, Crosshair, 
-    Briefcase, Home, Trash2, CheckCircle, AlertTriangle, Clock
+    MapPin, FileText, Send, User, Crosshair, 
+    Briefcase, Home, Trash2, CheckCircle, AlertTriangle, Clock, Sun, CalendarDays
 } from 'lucide-react';
 
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
@@ -137,10 +137,25 @@ const CrearServicio = () => {
         setMapPosition(null);
     };
 
+    const getTodayString = () => new Date().toLocaleDateString('en-CA');
+    const getTomorrowString = () => {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        return d.toLocaleDateString('en-CA');
+    };
+
     const setFechaRapida = (tipo) => {
-        const hoy = new Date();
-        if (tipo === 'manana') hoy.setDate(hoy.getDate() + 1);
-        setFechaSeleccionada(hoy.toLocaleDateString('en-CA'));
+        if (tipo === 'hoy') {
+            setFechaSeleccionada(getTodayString());
+        } else if (tipo === 'manana') {
+            setFechaSeleccionada(getTomorrowString());
+        }
+        
+        if (!horaSeleccionada) {
+             const now = new Date();
+             now.setHours(now.getHours() + 2);
+             setHoraSeleccionada(now.toTimeString().slice(0, 5));
+        }
     };
 
     const onSubmit = async (data) => {
@@ -151,7 +166,6 @@ const CrearServicio = () => {
                 descripcion: data.descripcion,
                 fechaHoraServicio: data.fechaHoraServicio,
                 clienteDireccion: data.esDomicilio ? data.clienteDireccion : undefined,
-                // se envia esDimicilio para decidir si enviar coordenadas y direccion o no
                 coordenadas: (data.esDomicilio && data.coordenadas) ? data.coordenadas : undefined
             };
 
@@ -168,17 +182,17 @@ const CrearServicio = () => {
 
         } catch (error) {
             console.error(error);
+            setLoading(false); 
+
             const msg = error.response?.data?.message || 'Error al crear la solicitud';
             if (error.response?.data?.errors) {
-                 const detalles = Array.isArray(error.response.data.errors) 
+                const detalles = Array.isArray(error.response.data.errors) 
                     ? error.response.data.errors.join('\n') 
                     : JSON.stringify(error.response.data.errors);
-                 Swal.fire('Error de Validación', detalles, 'error');
+                Swal.fire('Validación', detalles, 'warning');
             } else {
                 Swal.fire('Error', msg, 'error');
             }
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -211,22 +225,77 @@ const CrearServicio = () => {
                             <h1 className="font-bold flex items-center gap-2 text-lg"><FileText size={20}/> Datos del Servicio</h1>
                         </div>
                         <div className="p-6 space-y-6">
+                            
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">¿Cuándo lo necesitas?</label>
-                                <div className="flex gap-2 mb-3">
-                                    <button type="button" onClick={() => setFechaRapida('hoy')} className="flex-1 py-2 px-3 rounded-lg text-sm font-medium border bg-white border-gray-300 text-gray-600 hover:bg-gray-50 transition">Hoy</button>
-                                    <button type="button" onClick={() => setFechaRapida('manana')} className="flex-1 py-2 px-3 rounded-lg text-sm font-medium border bg-white border-gray-300 text-gray-600 hover:bg-gray-50 transition">Mañana</button>
+                                <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
+                                    <Clock size={18} className="text-blue-500"/> ¿Cuándo lo necesitas?
+                                </label>
+                                
+                                <div className="flex gap-3 mb-4">
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setFechaRapida('hoy')} 
+                                        className={`flex-1 py-3 px-3 rounded-lg text-sm font-bold border transition-all flex items-center justify-center gap-2
+                                            ${fechaSeleccionada === getTodayString() 
+                                                ? 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-200' 
+                                                : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                                            }`}
+                                    >
+                                        <Sun size={18} /> Hoy
+                                    </button>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setFechaRapida('manana')} 
+                                        className={`flex-1 py-3 px-3 rounded-lg text-sm font-bold border transition-all flex items-center justify-center gap-2
+                                            ${fechaSeleccionada === getTomorrowString() 
+                                                ? 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-200' 
+                                                : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                                            }`}
+                                    >
+                                        <CalendarDays size={18} /> Mañana
+                                    </button>
                                 </div>
+
+                                <div className="relative flex items-center py-2 mb-3">
+                                    <div className="flex-grow border-t border-gray-200"></div>
+                                    <span className="flex-shrink-0 mx-4 text-gray-400 text-xs uppercase font-semibold">O personaliza tu horario</span>
+                                    <div className="flex-grow border-t border-gray-200"></div>
+                                </div>
+
                                 <div className="grid grid-cols-2 gap-3">
-                                    <input type="date" value={fechaSeleccionada} onChange={(e) => setFechaSeleccionada(e.target.value)} className="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg outline-none text-sm"/>
-                                    <input type="time" value={horaSeleccionada} onChange={(e) => setHoraSeleccionada(e.target.value)} className="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg outline-none text-sm"/>
+                                    <div className="relative">
+                                        <input 
+                                            type="date" 
+                                            value={fechaSeleccionada} 
+                                            onChange={(e) => setFechaSeleccionada(e.target.value)} 
+                                            className="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500 transition"
+                                        />
+                                    </div>
+                                    <div className="relative">
+                                        <input 
+                                            type="time" 
+                                            value={horaSeleccionada} 
+                                            onChange={(e) => setHoraSeleccionada(e.target.value)} 
+                                            className="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500 transition"
+                                        />
+                                    </div>
                                 </div>
-                                {errors.fechaHoraServicio && <p className="text-red-500 text-xs mt-1 font-medium">{errors.fechaHoraServicio.message}</p>}
+                                {errors.fechaHoraServicio && <p className="text-red-500 text-xs mt-2 font-medium bg-red-50 p-2 rounded border border-red-100">{errors.fechaHoraServicio.message}</p>}
                             </div>
+
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Descripción <span className="text-red-500">*</span></label>
-                                <textarea rows="5" placeholder="Detalla tu problema..." {...register('descripcion')} className={`w-full p-3 border rounded-lg outline-none resize-none transition ${errors.descripcion ? 'border-red-500' : 'border-gray-300'}`}></textarea>
-                                {errors.descripcion && <p className="text-red-500 text-xs mt-1">{errors.descripcion.message}</p>}
+                                <textarea 
+                                    rows="5" 
+                                    placeholder="Detalla tu problema lo mejor posible..." 
+                                    {...register('descripcion')} 
+                                    className={`w-full p-3 border rounded-lg outline-none resize-none transition ${errors.descripcion ? 'border-red-500' : 'border-gray-300 focus:ring-2 focus:ring-blue-500'}`}
+                                ></textarea>
+                                {errors.descripcion?.message && (
+                                    <p className="text-red-500 text-xs mt-1">
+                                        {String(errors.descripcion.message)}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -277,9 +346,21 @@ const CrearServicio = () => {
                                     </div>
                                 </div>
                                 <div className="p-4 border-b border-gray-100">
-                                    <label className="block text-xs font-bold text-gray-500 mb-1">DIRECCIÓN <span className="text-red-500">*</span></label>
-                                    <input type="text" placeholder="Ej: Barrio San Pedro..." {...register('clienteDireccion')} className={`w-full pl-3 pr-3 py-2 border rounded-lg outline-none text-sm ${errors.clienteDireccion ? 'border-red-500' : 'border-gray-300'}`}/>
-                                    {errors.clienteDireccion && <p className="text-red-500 text-xs mt-1 font-medium">{errors.clienteDireccion.message}</p>}
+                                    <label className="block text-xs font-bold text-gray-500 mb-1">
+                                        DIRECCIÓN <span className="text-red-500">*</span>
+                                    </label>
+                                    <input 
+                                        type="text" 
+                                        placeholder="Ej: Barrio San Pedro..." 
+                                        {...register('clienteDireccion')} 
+                                        className={`w-full pl-3 pr-3 py-2 border rounded-lg outline-none text-sm ${errors.clienteDireccion ? 'border-red-500' : 'border-gray-300'}`}
+                                    />
+                                    
+                                    {errors.clienteDireccion?.message && (
+                                        <p className="text-red-500 text-xs mt-1 font-medium">
+                                            {String(errors.clienteDireccion.message)}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="h-[250px] w-full relative z-0">
                                     <MapContainer center={defaultCenter} zoom={13} style={{ height: '100%', width: '100%' }}>

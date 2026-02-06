@@ -181,7 +181,7 @@ const DetalleSolicitud = () => {
                         
                         <p className="text-gray-600 mb-4 flex items-center gap-2">
                             <span className="font-medium text-gray-900">Dirección:</span> 
-                            {servicio.direccion || <span className="text-gray-400 italic">No especificada (En local del profesional)</span>}
+                            {servicio.direccion || <span className="text-gray-400 italic">En el local o lugar de trabajo del profesional</span>}
                         </p>
 
                         {tieneCoordenadas ? (
@@ -193,12 +193,7 @@ const DetalleSolicitud = () => {
                                     </Marker>
                                 </MapContainer>
                             </div>
-                        ) : (
-                            <div className="bg-gray-50 rounded-xl p-6 text-center border border-dashed border-gray-200">
-                                <MapPin size={32} className="mx-auto text-gray-300 mb-2"/>
-                                <p className="text-gray-500 text-sm">No se ha marcado una ubicación en el mapa.</p>
-                            </div>
-                        )}
+                        ) : null}
                     </div>
                 </div>
 
