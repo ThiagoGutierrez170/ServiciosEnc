@@ -93,7 +93,7 @@ const PerfilProfesional = () => {
 
             } catch (error) {
                 console.error(error);
-                Swal.fire('Error', 'No se pudo cambiar el estado', 'error');
+                Swal.fire('Error', error.response?.data?.message || 'No se pudo cambiar el estado', 'error');
             }
         }
     };
@@ -309,7 +309,7 @@ const PerfilProfesional = () => {
 
             </div>
 
-            {/* MODALES */}
+            {/* modales */}
             {activeModal === 'editar' && (
                 <EditarPerfilProfesional 
                     perfil={perfil}

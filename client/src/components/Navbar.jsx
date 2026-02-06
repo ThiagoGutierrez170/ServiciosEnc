@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Home, User, ShieldCheck, Search } from 'lucide-react';
+import { Menu, X, Home, User, ShieldCheck, Search, ClipboardList, Inbox } from 'lucide-react';
 import { useAuth } from '../context/useAuth'; 
 
 const Navbar = () => {
@@ -14,8 +14,13 @@ const Navbar = () => {
             : "text-gray-600 hover:text-blue-600 hover:bg-gray-50";
     };
 
+    // aviso de notificación
+    const NotificationDot = () => (
+        <span className="absolute -top-1 -right-1 block h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white animate-pulse" />
+    );
+
     return (
-        <nav className="bg-white shadow-md w-full z-50">
+        <nav className="bg-white shadow-md w-full z-50 sticky top-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between h-16">
                     
@@ -35,6 +40,30 @@ const Navbar = () => {
                         </Link>
 
                         <Link 
+                            to="/solicitudes-realizadas" 
+                            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center gap-2 ${isActive('/solicitudes-realizadas')}`}
+                        >
+                            <div className="relative">
+                                <ClipboardList size={18} />
+                                {user?.tieneServiciosAceptados && <NotificationDot />}
+                            </div>
+                            Mis Solicitudes
+                        </Link>
+
+                        {user?.profesionalId && (
+                            <Link 
+                                to="/solicitudes-recibidas" 
+                                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center gap-2 ${isActive('/solicitudes-recibidas')}`}
+                            >
+                                <div className="relative">
+                                    <Inbox size={18} />
+                                    {user?.tieneSolicitudesPendientes && <NotificationDot />}
+                                </div>
+                                Solicitudes Recibidas
+                            </Link>
+                        )}
+
+                        <Link 
                             to="/buscar-profesionales" 
                             className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center gap-2 ${isActive('/buscar-profesionales')}`}
                         >
@@ -50,14 +79,14 @@ const Navbar = () => {
                             Perfil
                         </Link>
 
-                        {/* Botón Admin - Solo visible si el usuario es admin */}
+                        {/* Botón Admin */}
                         {user?.rol === 'admin' && (
                             <Link 
                                 to="/admin" 
                                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center gap-2 ${isActive('/admin')}`}
                             >
                                 <ShieldCheck size={18} />
-                                Administración
+                                Admin
                             </Link>
                         )}
                     </div>
@@ -76,7 +105,6 @@ const Navbar = () => {
                 </div>
             </div>
 
-            {/* Menú Móvil Desplegable */}
             {isOpen && (
                 <div className="md:hidden bg-white border-t border-gray-100" id="mobile-menu">
                     <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
@@ -88,6 +116,32 @@ const Navbar = () => {
                             <Home size={20} />
                             Home
                         </Link>
+
+                        <Link
+                            to="/solicitudes-realizadas"
+                            onClick={() => setIsOpen(false)}
+                            className={`block px-3 py-2 rounded-md text-base font-medium flex items-center gap-2 ${isActive('/solicitudes-realizadas')}`}
+                        >
+                            <div className="relative">
+                                <ClipboardList size={20} />
+                                {user?.tieneServiciosAceptados && <NotificationDot />}
+                            </div>
+                            Mis Solicitudes
+                        </Link>
+
+                        {user?.profesionalId && (
+                            <Link
+                                to="/solicitudes-recibidas"
+                                onClick={() => setIsOpen(false)}
+                                className={`block px-3 py-2 rounded-md text-base font-medium flex items-center gap-2 ${isActive('/solicitudes-recibidas')}`}
+                            >
+                                <div className="relative">
+                                    <Inbox size={20} />
+                                    {user?.tieneSolicitudesPendientes && <NotificationDot />}
+                                </div>
+                                Solicitudes Recibidas
+                            </Link>
+                        )}
 
                         <Link
                             to="/buscar-profesionales"

@@ -8,6 +8,9 @@ import { useAuth } from '../../context/useAuth.js';
 import Swal from 'sweetalert2';
 import { Mail, Lock, AlertCircle, LogIn } from 'lucide-react';
 
+import RecuperarPasswordModal from './components/RecuperarPassword.jsx';
+import CrearNuevaPasswordModal from './components/CrearNuevaPassword.jsx';
+
 const Login = () => {
     const { 
         register, 
@@ -19,6 +22,10 @@ const Login = () => {
     });
 
     const [loading, setLoading] = useState(false);
+    
+    const [activeModal, setActiveModal] = useState(null); 
+    const [tempEmail, setTempEmail] = useState(''); 
+
     const navigate = useNavigate();
     const { login } = useAuth();
 
@@ -27,7 +34,6 @@ const Login = () => {
         try {
             await authService.login(data.email, data.password);
 
-            // Actualizar contexto global
             const usuarioLogueado = await login();
 
             const Toast = Swal.mixin({
@@ -42,7 +48,6 @@ const Login = () => {
                 title: '¡Bienvenido de nuevo!'
             });
 
-            //redireccionar según verificación
             if (usuarioLogueado && !usuarioLogueado.verificado) {
                 navigate('/verificar-cuenta');
             } else {
@@ -50,7 +55,6 @@ const Login = () => {
             }
 
         } catch (error) {
-            // Manejo de errores del servidor (401, 500, bloqueos, etc)
             Swal.fire({
                 title: 'Error de acceso',
                 text: error.response?.data?.message || 'Credenciales incorrectas o error de conexión',
@@ -73,9 +77,25 @@ const Login = () => {
         );
     };
 
+    const handleRecuperacionExitosa = (email) => {
+        setTempEmail(email);
+        setActiveModal('nuevaPassword');
+    };
+
+    const handlePasswordCambiada = () => {
+        setActiveModal(null);
+        setTempEmail('');
+        Swal.fire({
+            title: '¡Contraseña Actualizada!',
+            text: 'Tu contraseña ha sido restablecida exitosamente. Ahora puedes iniciar sesión.',
+            icon: 'success',
+            confirmButtonColor: '#2563EB'
+        });
+    };
+
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-            <div className="w-full max-w-sm bg-white rounded-xl shadow-2xl overflow-hidden animate-fade-in-up">
+        <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4 relative">
+            <div className="w-full max-w-sm bg-white rounded-xl shadow-2xl overflow-hidden animate-fade-in-up relative z-10">
                 
                 <div className="bg-blue-600 p-6 text-center">
                     <h2 className="text-2xl font-bold text-white mb-1">Iniciar Sesión</h2>
@@ -123,6 +143,17 @@ const Login = () => {
                                 />
                             </div>
                             <ErrorMessage error={errors.password} />
+                            
+                            {/* enlace para recuperar mi contraseña */}
+                            <div className="flex justify-end mt-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveModal('recuperar')}
+                                    className="text-xs text-blue-600 hover:text-blue-800 hover:underline font-medium"
+                                >
+                                    ¿Olvidaste tu contraseña?
+                                </button>
+                            </div>
                         </div>
 
                         <button 
@@ -157,6 +188,23 @@ const Login = () => {
                     </form>
                 </div>
             </div>
+
+            {/* MODALES */}
+            {activeModal === 'recuperar' && (
+                <RecuperarPasswordModal 
+                    onClose={() => setActiveModal(null)}
+                    onSuccess={handleRecuperacionExitosa}
+                />
+            )}
+
+            {activeModal === 'nuevaPassword' && (
+                <CrearNuevaPasswordModal 
+                    email={tempEmail}
+                    onClose={() => setActiveModal(null)}
+                    onSuccess={handlePasswordCambiada}
+                />
+            )}
+
         </div>
     );
 };
