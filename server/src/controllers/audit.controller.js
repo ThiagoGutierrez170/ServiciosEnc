@@ -2,6 +2,17 @@ import { AuditLog } from '../models/AuditLog.model.js';
 import { Usuario } from '../models/Usuario.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { perdonarBanderasRecientes } from '../utils/reportesLogic.js';
+import { enviarNotificacionBloqueo } from '../utils/emailService.js';
+
+const enviarNotificacionApelacion = async (email, nombre, estado, motivo) => {
+    // mensaje si la apelación fue aceptada
+    if (estado === 'aceptada') {
+        return enviarNotificacionBloqueo(email, nombre, 'desbloqueo', 'Tu apelación ha sido aceptada. Tu cuenta ha sido restaurada.', null);
+    } else {
+        // mendaje si la apelación fue rechazada
+        return enviarNotificacionBloqueo(email, nombre, 'rechazo_apelacion', `Tu apelación ha sido rechazada. Motivo del administrador: ${motivo}`, null);
+    }
+};
 
 export const getAuditLogs = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
@@ -191,6 +202,9 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
 
         let datos_extra_log = {};
 
+        let tipoBloqueoEmail = null;
+        let fechaDesbloqueoEmail = null;
+
         usuario.estado = estado;
 
         let detallesLog = `Cambio de estado del usuario ${usuario.email} de '${datosAnteriores.estado}' a '${estado}'.`;
@@ -204,6 +218,9 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             datos_nuevos.motivo = motivo;
             datos_nuevos.duracionDias = duracionDias;
             detallesLog += ` Motivo: ${motivo}. Duración: ${fechaDesbloqueo.toISOString().split('T')[0]}.`;
+            
+            tipoBloqueoEmail = 'temporal';
+            fechaDesbloqueoEmail = fechaDesbloqueo;
 
         } else if (estado === 'bloqueado_permanente') {
             usuario.fechaDesbloqueo = null;
@@ -214,10 +231,26 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             usuario.fechaDesbloqueo = null;
             const perdonadas = perdonarBanderasRecientes(usuario);
             detallesLog += ` Usuario desbloqueado manualmente. Se perdonaron ${perdonadas} banderas recientes.`;
+            datos_extra_log = { banderasPerdonadas: perdonadas };
+            tipoBloqueoEmail = 'desbloqueo';
         }
 
         //actualizar usuario
         await usuario.save();
+
+        if (tipoBloqueoEmail) {
+            const motivoCorreo = (tipoBloqueoEmail === 'desbloqueo') 
+                ? 'Tu cuenta ha sido reactivada por un administrador.' 
+                : motivo;
+
+            await enviarNotificacionBloqueo(
+                usuario.email, 
+                usuario.nombre, 
+                tipoBloqueoEmail, 
+                motivoCorreo, 
+                fechaDesbloqueoEmail 
+            );
+        }
 
         await createLogEvent({
             actorId: adminId,
@@ -378,7 +411,8 @@ export const responderApelacion = async (req, res) => {
         }
 
         apelacion.estado = nuevoEstado;
-        //apelacion.comentarioAdmin = comentarioAdmin;
+        apelacion.resolucion = comentarioAdmin; // comentario del admin
+        apelacion.fechaResolucion = new Date(); // fecha de resolución
 
         let LogDetalles = `Apelación ${apelacionId} del usuario ${usuario.email}. `;
 
@@ -386,9 +420,16 @@ export const responderApelacion = async (req, res) => {
             usuario.estado = 'activo';
             usuario.fechaDesbloqueo = null;
             const perdonadas = perdonarBanderasRecientes(usuario);
+
             LogDetalles += `Cuenta desbloqueada. Se perdonaron ${perdonadas} banderas recientes.`;
+
+            // enviar notificacion de apelacion aceptada
+            await enviarNotificacionApelacion(usuario.email, usuario.nombre, 'aceptada', comentarioAdmin);
         } else {
             LogDetalles += `Solicitud rechazada por el administrador. Motivo: ${comentarioAdmin}`;
+
+            // enviar notificacion de apelacion rechazada
+            await enviarNotificacionApelacion(usuario.email, usuario.nombre, 'rechazada', comentarioAdmin);
         }
         
         await usuario.save();

@@ -24,7 +24,15 @@ const ApelacionSchema = new Schema({
     motivo: {
         type: String,
         required: [true, 'El motivo es obligatorio'],
-    }     
+    },
+    resolucion: { // respuesta del administrador
+        type: String, 
+        default: null
+    },
+    fechaResolucion: {
+        type: Date,
+        default: null
+    }  
 }, {timestamps: true});
 
 const UsuarioSchema = new Schema({

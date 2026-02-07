@@ -4,6 +4,7 @@ import { Profesional } from '../models/Profesional.model.js';
 import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
+import { enviarNotificacionNuevaApelacion } from '../utils/emailService.js';
 import fs from 'fs-extra';
 import cloudinary from '../utils/cloudinary.js';
 
@@ -330,6 +331,8 @@ export const crearApelacion = async (req, res) => {
 
         usuario.apelaciones.push(nuevaApelacion);
 
+        await usuario.save();
+
         createLogEvent({
             actorId: userId,
             accion: 'CREACION',
@@ -340,8 +343,8 @@ export const crearApelacion = async (req, res) => {
                 motivo: nuevaApelacion
             }
         });
-        
-        await usuario.save();
+
+        await enviarNotificacionNuevaApelacion(usuario.nombre + ' ' + usuario.apellido, usuario.email, motivo);
 
         return res.status(201).json({
             ok: true,

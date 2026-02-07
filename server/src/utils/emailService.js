@@ -112,3 +112,120 @@ export const enviarNotificacionCancelacion = async (emailDestino, nombreDestino,
         return false;
     }
 };
+
+export const enviarNotificacionBloqueo = async (emailUsuario, nombreUsuario, tipoBloqueo, motivo, fechaDesbloqueo = null) => {
+    try {
+        let titulo = '';
+        let color = '';
+        let mensajeDuracion = '';
+        let mensajeIntro = '';
+
+        // configuración según el tipo de acción
+        switch (tipoBloqueo) {
+            case 'permanente':
+                titulo = 'Suspensión Permanente de Cuenta';
+                color = '#DC2626';
+                mensajeIntro = 'Te informamos que tu cuenta ha recibido una sanción permanente.';
+                mensajeDuracion = `<p style="font-weight: bold; color: ${color};">Tu cuenta ha sido bloqueada permanentemente.</p>`;
+                break;
+
+            case 'desbloqueo':
+                titulo = 'Cuenta Restaurada';
+                color = '#16A34A';
+                mensajeIntro = '¡Buenas noticias! Tu cuenta ha sido reactivada.';
+                mensajeDuracion = `<p style="font-weight: bold; color: ${color};">Ya puedes acceder a todos los servicios de la plataforma.</p>`;
+                break;
+
+            case 'rechazo_apelacion':
+                titulo = 'Actualización sobre tu Apelación';
+                color = '#4B5563';
+                mensajeIntro = 'Hemos revisado tu solicitud de apelación.';
+                mensajeDuracion = `<p style="font-weight: bold;">El bloqueo de tu cuenta se mantiene vigente.</p>`;
+                break;
+
+            default: 
+                titulo = 'Suspensión Temporal de Cuenta';
+                color = '#D97706'; 
+                mensajeIntro = 'Te informamos que tu cuenta ha sido suspendida temporalmente.';
+                const fechaTexto = fechaDesbloqueo 
+                    ? new Date(fechaDesbloqueo).toLocaleDateString('es-PY', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+                    : 'una fecha futura';
+                mensajeDuracion = `<p>Tu cuenta estará suspendida hasta el: <strong>${fechaTexto}</strong>.</p>`;
+                break;
+        }
+
+        const mailOptions = {
+            from: `"Equipo de Seguridad" <${process.env.SMTP_USER}>`,
+            to: emailUsuario,
+            subject: `AVISO IMPORTANTE: ${titulo}`,
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; border-top: 5px solid ${color};">
+                    <h2 style="color: ${color}; margin-top: 0;">${titulo}</h2>
+                    <p>Hola <strong>${nombreUsuario}</strong>,</p>
+                    
+                    <p>${mensajeIntro}</p>
+                    
+                    <div style="background-color: #f9fafb; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid ${color};">
+                        <p style="margin: 0 0 10px 0; font-weight: bold; color: #374151;">Detalle / Motivo:</p>
+                        <p style="margin: 0; font-style: italic; color: #4b5563;">"${motivo}"</p>
+                    </div>
+
+                    ${mensajeDuracion}
+
+                    <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+                    
+                    <p style="font-size: 12px; color: #6b7280; text-align: center;">
+                        Este es un mensaje automático del sistema de seguridad.
+                    </p>
+                </div>
+            `,
+        };
+
+        await transporter.sendMail(mailOptions);
+        console.log(`Notificación (${tipoBloqueo}) enviada a ${emailUsuario}`);
+        return true;
+    } catch (error) {
+        console.error('Error enviando notificación de bloqueo:', error);
+        return false;
+    }
+};
+
+export const enviarNotificacionNuevaApelacion = async (nombreUsuario, emailUsuario, motivo) => {
+    try {
+        const adminEmail = process.env.ADMIN_EMAIL;
+
+        if (!adminEmail) {
+            console.warn('ADVERTENCIA: No hay un email de administrador configurado en .env (ADMIN_EMAIL)');
+            return false;
+        }
+
+        const mailOptions = {
+            from: `"Sistema de Seguridad" <${process.env.SMTP_USER}>`,
+            to: adminEmail, // se envía al administrador para que revise la apelación
+            subject: 'Nueva Solicitud de Apelación Recibida',
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; border-left: 5px solid #2563EB;">
+                    <h2 style="color: #2563EB; margin-top: 0;">Nueva Apelación de Usuario</h2>
+                    
+                    <p>El usuario <strong>${nombreUsuario}</strong> (${emailUsuario}) ha solicitado una revisión de su bloqueo.</p>
+                    
+                    <div style="background-color: #f3f4f6; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                        <p style="margin: 0 0 5px 0; font-weight: bold; color: #374151;">Motivo de la apelación:</p>
+                        <p style="margin: 0; font-style: italic; color: #4b5563;">"${motivo}"</p>
+                    </div>
+
+                    <p style="font-size: 14px;">Fecha de solicitud: ${new Date().toLocaleString('es-PY')}</p>
+                    
+                    <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+                </div>
+            `,
+        };
+
+        await transporter.sendMail(mailOptions);
+        console.log(`Notificación de apelación enviada al admin (${adminEmail})`);
+        return true;
+    } catch (error) {
+        console.error('Error enviando notificación de apelación al admin:', error);
+        return false;
+    }
+};
