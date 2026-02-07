@@ -6,6 +6,15 @@ import morgan from "morgan";
 import conetDB from './config/Db.config.js';
 import initAdmin from './config/initAdmin.config.js';
 
+// importar rutas
+import authRoutes from './src/routes/auth.routes.js';
+import usuarioRoutes from './src/routes/usuarios.routes.js';
+import auditRoutes from './src/routes/audit.routes.js';
+import profesionalRoutes from './src/routes/profresional.routes.js';
+import serviciosRoutes from './src/routes/servicios.routes.js';
+import reportesRoutes from './src/routes/reportes.routes.js';
+import valoracionRoutes from './src/routes/valoraciones.routes.js';
+
 // Cargar variables de entorno
 dotenv.config();
 
@@ -15,20 +24,18 @@ const app = express();
 // Respuestas en consola
 app.use(morgan('dev'));
 
+const corsOptions = {
+  origin: process.env.CLIENTE_URL || 'http://localhost:5000', // URL de tu frontend en Railway
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(cors());
-
-// importar rutas
-import authRoutes from './src/routes/auth.routes.js';
-import usuarioRoutes from './src/routes/usuarios.routes.js';
-import auditRoutes from './src/routes/audit.routes.js';
-import profesionalRoutes from './src/routes/profresional.routes.js';
-import serviciosRoutes from './src/routes/servicios.routes.js';
-import reportesRoutes from './src/routes/reportes.routes.js';
-import valoracionRoutes from './src/routes/valoraciones.routes.js';
+app.use(cors(corsOptions));
 
 //rutas de la aplicación
 app.use("/api/auth", authRoutes);
@@ -53,8 +60,8 @@ conetDB().then(async () => {
     await initAdmin();
 
     const PORT = process.env.PORT || 5000;
-    app.listen(PORT, () => {
-        console.log(`Servidor corriendo en el http://localhost:${PORT}`);
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Servidor corriendo en el puerto ${PORT}`);
     });
 }).catch((error) => {
     console.error('Error al inicializar el administrador:', error);
