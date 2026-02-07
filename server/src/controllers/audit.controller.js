@@ -2,41 +2,58 @@ import { AuditLog } from '../models/AuditLog.model.js';
 import { Usuario } from '../models/Usuario.model.js';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { perdonarBanderasRecientes } from '../utils/reportesLogic.js';
+import { enviarNotificacionBloqueo } from '../utils/emailService.js';
+
+const enviarNotificacionApelacion = async (email, nombre, estado, motivo) => {
+    // mensaje si la apelación fue aceptada
+    if (estado === 'aceptada') {
+        return enviarNotificacionBloqueo(email, nombre, 'desbloqueo', 'Tu apelación ha sido aceptada. Tu cuenta ha sido restaurada.', null);
+    } else {
+        // mendaje si la apelación fue rechazada
+        return enviarNotificacionBloqueo(email, nombre, 'rechazo_apelacion', `Tu apelación ha sido rechazada. Motivo del administrador: ${motivo}`, null);
+    }
+};
 
 export const getAuditLogs = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const { actorId, accion, entidad, fechaInicio, fechaFin, search} = req.query;
+    const { actorId, accion, entidad, fechaInicio, fechaFin, search } = req.query;
 
     const query = {};
 
-    if (actorId) {
-        query.usu_id = actorId;
-    }
-    if (accion) {
-        query.accion = accion;
-    }
-    if (entidad) {
-        query.entidad = entidad;
-    }
+    if (actorId) query.usu_id = actorId;
+    if (accion) query.accion = accion;
+    if (entidad) query.entidad = entidad;
 
     if (fechaInicio || fechaFin) {
         query.createdAt = {};
-        if (fechaInicio) {
-            query.createdAt.$gte = new Date(fechaInicio); // Desde esta fecha
-        }
+        if (fechaInicio) query.createdAt.$gte = new Date(fechaInicio);
         if (fechaFin) {
             const endOfDay = new Date(fechaFin);
             endOfDay.setHours(23, 59, 59, 999);
-            query.createdAt.$lte = endOfDay; // Hasta esta fecha
+            query.createdAt.$lte = endOfDay;
         }
     }
 
     if (search) {
         const regex = new RegExp(search, 'i');
-        query.detalles = regex;
+        try {
+            const usuariosEncontrados = await Usuario.find({
+                $or: [{ nombre: regex }, { apellido: regex }, { email: regex }]
+            }).select('_id');
+
+            const idsUsuarios = usuariosEncontrados.map(u => u._id);
+
+            query.$or = [
+                { detalles: regex },
+                { usu_id: { $in: idsUsuarios } }
+            ];
+        } catch (err) {
+            console.error("Error buscando usuarios para log:", err);
+            query.detalles = regex;
+        }
     }
 
     try {
@@ -45,7 +62,7 @@ export const getAuditLogs = async (req, res) => {
             .skip(skip)
             .limit(limit)
             .select('-datos')
-            .populate('usu_id', 'nombre email')
+            .populate('usu_id', 'nombre apellido email rol')
             .exec();
 
         const totalLogs = await AuditLog.countDocuments(query);
@@ -56,19 +73,40 @@ export const getAuditLogs = async (req, res) => {
             message: 'Logs obtenidos exitosamente',
             data: {
                 logs: logs,
-                pagination: {
-                    totalLogs,
-                    currentPage: page,
-                    totalPages,
-                    limit
-                }
+                pagination: { totalLogs, currentPage: page, totalPages, limit }
             }
         });
     } catch (error) {
         console.error('Error al obtener los logs:', error);
+        return res.status(500).json({ ok: false, message: 'Error interno.' });
+    }
+};
+
+export const getLogById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const log = await AuditLog.findById(id)
+            .populate('usu_id', 'nombre apellido email rol')
+            .lean();
+
+        if (!log) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Log de auditoría no encontrado'
+            });
+        }
+
+        return res.status(200).json({
+            ok: true,
+            data: log
+        });
+
+    } catch (error) {
+        console.error('Error al obtener log por ID:', error);
         return res.status(500).json({
             ok: false,
-            message: 'Error interno del servidor al obtener los logs.'
+            message: 'Error interno al obtener el detalle del log.'
         });
     }
 };
@@ -164,6 +202,9 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
 
         let datos_extra_log = {};
 
+        let tipoBloqueoEmail = null;
+        let fechaDesbloqueoEmail = null;
+
         usuario.estado = estado;
 
         let detallesLog = `Cambio de estado del usuario ${usuario.email} de '${datosAnteriores.estado}' a '${estado}'.`;
@@ -177,6 +218,9 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             datos_nuevos.motivo = motivo;
             datos_nuevos.duracionDias = duracionDias;
             detallesLog += ` Motivo: ${motivo}. Duración: ${fechaDesbloqueo.toISOString().split('T')[0]}.`;
+            
+            tipoBloqueoEmail = 'temporal';
+            fechaDesbloqueoEmail = fechaDesbloqueo;
 
         } else if (estado === 'bloqueado_permanente') {
             usuario.fechaDesbloqueo = null;
@@ -187,15 +231,31 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             usuario.fechaDesbloqueo = null;
             const perdonadas = perdonarBanderasRecientes(usuario);
             detallesLog += ` Usuario desbloqueado manualmente. Se perdonaron ${perdonadas} banderas recientes.`;
+            datos_extra_log = { banderasPerdonadas: perdonadas };
+            tipoBloqueoEmail = 'desbloqueo';
         }
 
         //actualizar usuario
         await usuario.save();
 
+        if (tipoBloqueoEmail) {
+            const motivoCorreo = (tipoBloqueoEmail === 'desbloqueo') 
+                ? 'Tu cuenta ha sido reactivada por un administrador.' 
+                : motivo;
+
+            await enviarNotificacionBloqueo(
+                usuario.email, 
+                usuario.nombre, 
+                tipoBloqueoEmail, 
+                motivoCorreo, 
+                fechaDesbloqueoEmail 
+            );
+        }
+
         await createLogEvent({
             actorId: adminId,
             accion: 'SEGURIDAD',
-            entidad: 'USUARIO',
+            entidad: 'Usuario',
             objetoId: targetUserId,
             detalles: detallesLog,
             datos:{
@@ -233,14 +293,24 @@ export const getApelaciones = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const estadoFiltro = req.query.estado || 'pendiente';
-    const estadosPermitidos = Array.isArray(req.query.estado) ? req.query.estado : [estadoFiltro];
+    let estadosRaw = req.query.estado || req.query['estado[]'];
+
+    let estadosPermitidos = [];
+
+    if (!estadosRaw) {
+        // Si no llega nada, por defecto se busca las pendientes
+        estadosPermitidos = ['pendiente'];
+    } else if (Array.isArray(estadosRaw)) {
+        // Array de estados
+        estadosPermitidos = estadosRaw;
+    } else {
+        // filtro simple
+        estadosPermitidos = [estadosRaw];
+    }
 
     try {
         const agregationPipeline = [
-            {
-                $unwind: '$apelaciones'
-            },
+            { $unwind: '$apelaciones' },
             {
                 $match: {
                     'apelaciones.estado': { $in: estadosPermitidos }
@@ -260,7 +330,7 @@ export const getApelaciones = async (req, res) => {
                             apellido: '$apellido',
                             email: '$email',
                             rol: '$rol',
-                            estado: '$estado',
+                            estado: '$estado'
                         }
                 }
 
@@ -269,23 +339,20 @@ export const getApelaciones = async (req, res) => {
             { $sort: { fecha: 1}}
         ];
 
-        const apelaciones = await Usuario.aggregate([
-            ...agregationPipeline,
-            { $skip: skip },
-            { $limit: limit }
-        ]);
+        const apelaciones = await Usuario.aggregate(agregationPipeline);
 
-        const totalResult = await Usuario.aggregate([
-            ...agregationPipeline,
+        const countResult = await Usuario.aggregate([
+            { $unwind: '$apelaciones' },
+            { $match: { 'apelaciones.estado': { $in: estadosPermitidos } } },
             { $count: 'total' }
         ]);
 
-        const totalApelaciones = totalResult.length > 0 ? totalResult[0].total : 0;
+        const totalApelaciones = countResult.length > 0 ? countResult[0].total : 0;
         const totalPages = Math.ceil(totalApelaciones / limit);
 
         return res.status(200).json({
             ok: true,
-            message: `Listado de Apelaciones ${estadoFiltro}s, obtenido exitosamente`,
+            message: `Listado de apelaciones obtenido (${estadosPermitidos.join(', ')})`,
             data: {
                 apelaciones,
                 pagination: {
@@ -344,7 +411,8 @@ export const responderApelacion = async (req, res) => {
         }
 
         apelacion.estado = nuevoEstado;
-        //apelacion.comentarioAdmin = comentarioAdmin;
+        apelacion.resolucion = comentarioAdmin; // comentario del admin
+        apelacion.fechaResolucion = new Date(); // fecha de resolución
 
         let LogDetalles = `Apelación ${apelacionId} del usuario ${usuario.email}. `;
 
@@ -352,9 +420,16 @@ export const responderApelacion = async (req, res) => {
             usuario.estado = 'activo';
             usuario.fechaDesbloqueo = null;
             const perdonadas = perdonarBanderasRecientes(usuario);
+
             LogDetalles += `Cuenta desbloqueada. Se perdonaron ${perdonadas} banderas recientes.`;
+
+            // enviar notificacion de apelacion aceptada
+            await enviarNotificacionApelacion(usuario.email, usuario.nombre, 'aceptada', comentarioAdmin);
         } else {
             LogDetalles += `Solicitud rechazada por el administrador. Motivo: ${comentarioAdmin}`;
+
+            // enviar notificacion de apelacion rechazada
+            await enviarNotificacionApelacion(usuario.email, usuario.nombre, 'rechazada', comentarioAdmin);
         }
         
         await usuario.save();

@@ -2,6 +2,7 @@ import { Reporte } from '../models/Reporte.model.js';
 import { Usuario } from '../models/Usuario.model.js';
 import { Profesional } from '../models/Profesional.model.js';
 import { createLogEvent } from './auditLooger.js';
+import { enviarCorreoVerificacion } from './emailService.js';
 
 export const validarReportes = async (reporterId, reportedId, servicioId) => {
     //validar si el reportante ya realizo un reporte a este servicio
@@ -129,6 +130,17 @@ export const procesarSanciones = async (reportedId) => {
     }
 
     await usuario.save();
+
+    //enviar notificacion de bloqueo al usuario sancionado
+    if (resultadoSancion.tipo) {
+        await enviarNotificacionBloqueo(
+            usuario.email,
+            usuario.nombre,
+            resultadoSancion.tipo,
+            resultadoSancion.motivo,
+            usuario.fechaDesbloqueo
+        );
+    }
 
     //desactivar perfil profesional si el sancionado es uno estadoAnterior
     await Profesional.findOneAndUpdate(

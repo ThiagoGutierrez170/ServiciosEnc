@@ -25,13 +25,13 @@ const ServiciosSchema = new Schema({
         type: String,
         required: [true, 'La descripción es obligatoria'],
         trim: true,
-        minlength: [50, 'La descripción debe tener al menos 50 caracteres'],
+        minlength: [10, 'La descripción debe tener al menos 10 caracteres'],
         maxlength: [500, 'La descripción no puede superar los 500 caracteres'],
     },
     clienteDireccion: {
         type: String,
         trim: true,
-        minlength: [20, 'La dirección del cliente debe tener al menos 20 caracter'],
+        minlength: [6, 'La dirección del cliente debe tener al menos 6 caracter'],
         maxlength: [250, 'La dirección del cliente no puede superar los 250 caracteres'],
     },
     coordenadas: {
@@ -53,7 +53,7 @@ const ServiciosSchema = new Schema({
     motivoCancelacion: {
         type: String,
         trim: true,
-        minlength: [20, 'El motivo de cancelación debe tener al menos 20 caracteres'],
+        minlength: [6, 'El motivo de cancelación debe tener al menos 6 caracteres'],
         maxlength: [500, 'El motivo de cancelación no puede superar los 500 caracteres'],
         default: undefined,
     },

@@ -1,10 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { Usuario } from '../models/Usuario.model.js';
 
-const TOKEN_COOKIE_NAME = 'token'; 
+const TOKEN_COOKIE = 'token'; 
 
 export const authSimpleMiddleware = (req, res, next) => { 
-    const token = req.cookies[TOKEN_COOKIE_NAME];
+    const token = req.cookies[TOKEN_COOKIE];
 
     if (!token) {
         return res.status(401).json({ 
@@ -17,10 +17,7 @@ export const authSimpleMiddleware = (req, res, next) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         req.userId = decoded.id;
         req.userRol = decoded.rol;
-        
-        // Continúa sin verificar estado
         next();
-        
     } catch (error) {
         return res.status(401).json({ 
             ok: false, 
@@ -31,7 +28,7 @@ export const authSimpleMiddleware = (req, res, next) => {
 
 export const authMiddleware = async (req, res, next) => {
     // Obtener el token de la cookie
-    const token = req.cookies[TOKEN_COOKIE_NAME];
+    const token = req.cookies[TOKEN_COOKIE];
 
     if (!token) {
         return res.status(401).json({ 
@@ -64,11 +61,9 @@ export const authMiddleware = async (req, res, next) => {
             });
         }
         
-        // Continuar al siguiente controlador
         next();
         
     } catch (error) {
-        // Token inválido o expirado
         return res.status(401).json({ 
             ok: false, 
             message: 'Token no válido o expirado.' 
@@ -81,9 +76,8 @@ export const isAdmin = (req, res, next) => {
     if (userRol !== 'admin') {
         return res.status(403).json({
             ok: false,
-            message: 'No tienes permisos de administrador para acceder a esta ruta.'
+            message: 'No tienes permisos de administrador.'
         });
     }
-
     next();
 };

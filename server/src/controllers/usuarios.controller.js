@@ -4,12 +4,16 @@ import { Profesional } from '../models/Profesional.model.js';
 import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
+import { enviarNotificacionNuevaApelacion } from '../utils/emailService.js';
+import fs from 'fs-extra';
+import cloudinary from '../utils/cloudinary.js';
 
 export const getUsuarioPerfil = async (req, res) => {
     // se obtiene el id ya validado en el middleware
     const userId = req.userId;
     try {
-        const usuario = await Usuario.findById(userId).select('-password -codigoVerificacion -codigoVerificacionExpires');
+        const usuario = await Usuario.findById(userId)
+        .select('-password -codigoVerificacion -codigoVerificacionExpires -lastLogin -loginAttempts -verificationAttempts -lockUntil');
         if (!usuario) {
             return res.status(404).json({
                 ok: false,
@@ -289,10 +293,10 @@ export const crearApelacion = async (req, res) => {
     const { motivo } = req.body;
 
     try {
-        if (!motivo || motivo.length < 30) {
+        if (!motivo || motivo.length < 10) {
             return res.status(400).json({
                 ok: false,
-                message: 'El motivo de la apelación es requerido y debe tener al menos 30 caracteres'
+                message: 'El motivo de la apelación es requerido y debe tener al menos 10 caracteres'
             });
         }
 
@@ -327,6 +331,8 @@ export const crearApelacion = async (req, res) => {
 
         usuario.apelaciones.push(nuevaApelacion);
 
+        await usuario.save();
+
         createLogEvent({
             actorId: userId,
             accion: 'CREACION',
@@ -337,8 +343,8 @@ export const crearApelacion = async (req, res) => {
                 motivo: nuevaApelacion
             }
         });
-        
-        await usuario.save();
+
+        await enviarNotificacionNuevaApelacion(usuario.nombre + ' ' + usuario.apellido, usuario.email, motivo);
 
         return res.status(201).json({
             ok: true,
@@ -362,4 +368,84 @@ export const crearApelacion = async (req, res) => {
     }
 };
 
-        
+export const subirFotoPerfil = async (req, res) => {
+    try {
+        const userId = req.userId;
+
+        // verificar si viene el archivo
+        if (!req.file) {
+            return res.status(400).json({ ok: false, message: 'No se ha subido ninguna imagen' });
+        }
+
+        // subir a Cloudinary
+        const result = await cloudinary.uploader.upload(req.file.path, {
+            folder: 'servicios-encarnacion/usuarios', 
+            gravity: "face", 
+            crop: "fill",    
+            width: 500,      
+            height: 500
+        });
+
+        // borrar el archivo temporal
+        await fs.unlink(req.file.path); 
+
+        // guardar la URL en el perfil del usuario
+        const usuario = await Usuario.findByIdAndUpdate(
+            userId, 
+            { foto: result.secure_url }, 
+            { new: true }
+        );
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Foto de perfil actualizada',
+            foto: usuario.foto
+        });
+
+    } catch (error) {
+        if (req.file && req.file.path) {
+            //eliminacion del archivo temporal en caso de error
+             try { await fs.unlink(req.file.path); } catch(e){}
+        }
+        console.error(error);
+        return res.status(500).json({ ok: false, message: 'Error al subir la imagen' });
+    }
+};
+
+export const eliminarFotoPerfil = async (req, res) => {
+    try {
+        const userId = req.userId;
+        const usuario = await Usuario.findById(userId);
+
+        if (!usuario) {
+            return res.status(404).json({ ok: false, message: 'Usuario no encontrado' });
+        }
+
+        if (usuario.foto) {
+            try {
+                const nombreArr = usuario.foto.split('/');
+                const nombre = nombreArr[nombreArr.length - 1]; 
+                const [public_id] = nombre.split('.');
+                
+                const fullPublicId = `servicios-encarnacion/usuarios/${public_id}`;
+                
+                await cloudinary.uploader.destroy(fullPublicId);
+            } catch (error) {
+                console.log("No se pudo eliminar de Cloudinary, pero seguiremos con la BD:", error);
+            }
+        }
+
+        usuario.foto = ""; //se vacia el campo de la foto
+        await usuario.save();
+
+        return res.status(200).json({
+            ok: true,
+            message: 'Foto de perfil eliminada',
+            foto: ""
+        });
+
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ ok: false, message: 'Error al eliminar la foto' });
+    }
+};

@@ -29,6 +29,7 @@ export const registerSchema = z.object({
         })
         .min(10, {message: 'El telefono debe tener al menos 10 caracteres'})
         .max(10, {message: 'El telefono no debe exceder los 10 caracteres'})
+        .regex(/^\d+$/, { message: 'El teléfono solo debe contener números' })
         .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
     email:
         z.string({
@@ -77,4 +78,40 @@ export const actualizarEmailSchema = z.object({
         required_error: 'El nuevo email es obligatorio'
     }).email({ message: 'El nuevo email no es válido' })
     .regex(noSpecialCharsRegex, { message: "El email contiene caracteres peligrosos" }),
+});
+
+export const recuperarPasswordSchema = z.object({
+    email: z.string({
+        required_error: 'El email es obligatorio'
+    })
+    .email('El formato del email es inválido')
+    .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
+});
+
+export const crearNuevaPasswordSchema = z.object({
+    email: z.string({ 
+        required_error: 'El email es obligatorio' 
+    })
+    .email('El formato del email es inválido'),
+    
+    codigoVerificacion: z.string({
+        required_error: 'El código es obligatorio'
+    })
+    .length(6, { message: 'El código debe tener exactamente 6 caracteres' })
+    .regex(/^\d+$/, { message: 'El código solo contiene números' }),
+
+    newPassword: z.string({
+        required_error: 'La nueva contraseña es obligatoria'
+    })
+    .min(8, { message: 'Mínimo 8 caracteres' })
+    .regex(passwordComplexityRegex, { 
+        message: 'La contraseña debe tener mayúscula, minúscula, número y símbolo' 
+    }),
+
+    confirmPassword: z.string({
+        required_error: 'Debes confirmar la contraseña'
+    })
+}).refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Las contraseñas no coinciden",
+    path: ["confirmPassword"],
 });

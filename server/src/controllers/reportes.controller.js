@@ -96,9 +96,12 @@ export const crearReporte = async (req, res) => {
     }
 };
 
-// obtener reportes para el administrador
 export const obtenerReportes = async (req, res) => {
     try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const skip = (page - 1) * limit;
+
         const {
             estado,
             servicioId,
@@ -114,18 +117,27 @@ export const obtenerReportes = async (req, res) => {
         if (usuarioReportedId) filtro.usuarioReportedId = usuarioReportedId;
 
         const reportes = await Reporte.find(filtro)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
             .populate('usuarioReporterId', 'nombre apellido email rol')
             .populate('usuarioReportedId', 'nombre apellido email rol')
-            .populate('servicioId', 'descripcion fechaHoraServicio')
-            .sort({ createdAt: -1 });
+            .populate('servicioId', 'fechaHoraServicio');
+
+        const totalReportes = await Reporte.countDocuments(filtro);
+        const totalPages = Math.ceil(totalReportes / limit);
 
         res.status(200).json({
             ok: true,
             message: 'Reportes obtenidos exitosamente',
-            total: reportes.length,
-            filtrosAplicados: filtro,
             data: {
                 reportes,
+                pagination: {
+                    totalReportes,
+                    currentPage: page,
+                    totalPages,
+                    limit
+                }
             }
         });
         
@@ -166,6 +178,65 @@ export const obtenerReportePorId = async (req, res) => {
         return res.status(500).json({
             ok: false,
             message: 'Error interno del servidor al obtener el reporte.'
+        });
+    }
+};
+
+export const procesarReporte = async (req, res) => {
+    try {
+        const userId = req.userId;
+        const { idReporte } = req.params;
+
+        const reporte = await Reporte.findById(idReporte);
+
+        if (!reporte) {
+            return res.status(404).json({
+                ok: false,
+                message: 'Reporte no encontrado'
+            });
+        }
+
+        const estadoAnterior = reporte.estado;
+
+        if (estadoAnterior === 'procesado') {
+            return res.status(400).json({
+                ok: false,
+                message: 'El reporte ya ha sido procesado anteriormente.'
+            });
+        }
+
+        reporte.estado = 'procesado';
+        await reporte.save();
+
+        await createLogEvent({
+            actorId: userId,
+            accion: 'ACTUALIZACION',
+            entidad: 'Reporte',
+            objetoId: idReporte,
+            detalles: `Reporte procesado por usuario ID: ${userId}.`,
+            datos: {
+                estadoNuevo: 'procesado',
+                estadoAnterior: estadoAnterior
+            }
+        });
+
+        res.status(200).json({
+            ok: true,
+            message: 'Reporte procesado exitosamente',
+        });
+
+    } catch (error) {
+        console.error('Error al procesar el reporte:', error);
+        if (error.name === 'CastError') {
+            return res.status(400).json({
+                ok: false,
+                message: 'ID de reporte inválido.'
+            });
+        }
+
+        return res.status(500).json({
+            ok: false,
+            message: 'Error interno del servidor al procesar el reporte.'
         });
     }
 };
