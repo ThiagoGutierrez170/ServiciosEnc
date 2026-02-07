@@ -9,6 +9,14 @@ import initAdmin from './config/initAdmin.config.js';
 // Cargar variables de entorno
 dotenv.config();
 
+// configuración de CORS para permitir solicitudes desde el frontend para railway
+const corsOptions = {
+  origin: process.env.CLIENTE_URL || 'http://localhost:5000', 
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
 // iniciar aplicación express
 const app = express();
 
@@ -16,10 +24,10 @@ const app = express();
 app.use(morgan('dev'));
 
 // Middleware
-app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(cors());
+app.use(cors(corsOptions));
+app.use(express.json());
 
 // importar rutas
 import authRoutes from './src/routes/auth.routes.js';
