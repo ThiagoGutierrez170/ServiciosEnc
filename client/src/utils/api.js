@@ -1,9 +1,14 @@
 import axios from 'axios';
 
+const rawUrl = import.meta.env.VITE_API_URL || '';
+
+// Si la URL no empieza con http, le agregamos el protocolo manualmente
+const formattedUrl = rawUrl.startsWith('http') 
+    ? rawUrl 
+    : `https://${rawUrl}`;
+
 //se importa la variable de entorno VITE_API_URL o se usa '/api' por defecto
-const API_BASE_URL = import.meta.env.VITE_API_URL 
-  ? `${import.meta.env.VITE_API_URL}/api` 
-  : '/api';
+const API_BASE_URL = rawUrl ? `${formattedUrl}/api` : '/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
