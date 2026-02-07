@@ -20,14 +20,13 @@ const corsOptions = {
 // iniciar aplicación express
 const app = express();
 
-// Respuestas en consola
-app.use(morgan('dev'));
-
 // Middleware
+app.use(cors(corsOptions));
+
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(cors(corsOptions));
-app.use(express.json());
+app.use(morgan('dev'));
 
 // importar rutas
 import authRoutes from './src/routes/auth.routes.js';
