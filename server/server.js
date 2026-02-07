@@ -21,6 +21,9 @@ dotenv.config();
 // iniciar aplicación express
 const app = express();
 
+// Habilitar proxy
+app.set('trust proxy', 1);
+
 // Respuestas en consola
 app.use(morgan('dev'));
 

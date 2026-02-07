@@ -89,7 +89,12 @@ export const register = async (req, res) => {
         const token = await generateToken({ id: nuevoUsuario._id, rol: nuevoUsuario.rol });
         
         //enviar el token y el usuario a la cookie
-        res.cookie('token', token);
+        res.cookie('token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production', // true en Railway (HTTPS), false en local
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+            maxAge: 2 * 60 * 60 * 1000 // 2 horas
+        });
 
         // enviar la respuesta
         return res.status(201).json({ 
@@ -244,15 +249,18 @@ export const login = async (req, res) => {
         const token = await generateToken({ id: usuario._id, rol: usuario.rol });
 
         // Enviar el token y el usuario a la cookie
-        res.cookie('token', token);
+        res.cookie('token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production', // true en Railway (HTTPS), false en local
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+            maxAge: 2 * 60 * 60 * 1000 // 2 horas
+        });
 
         return res.status(200).json({ 
             ok: true, 
             message: 'Usuario autenticado exitosamente',
-            //data: { token }
         });
     } catch (error) {
-        // Manejo de errores internos inesperados o de la base de datos
         return res.status(500).json({ 
             ok: false, 
             message: 'Error interno del servidor',
