@@ -77,8 +77,8 @@ const SolicitudesRealizadas = () => {
         setPage(1); 
     };
 
-    const handleCancelar = async (id) => {
-        const { value: motivo } = await Swal.fire({
+    const handleCancelar = (id) => {
+        Swal.fire({
             title: 'Cancelar Solicitud',
             input: 'textarea',
             inputLabel: 'Motivo de la cancelación',
@@ -87,22 +87,27 @@ const SolicitudesRealizadas = () => {
             confirmButtonText: 'Sí, cancelar',
             confirmButtonColor: '#EF4444',
             cancelButtonText: 'Volver',
+            showLoaderOnConfirm: true,
             inputValidator: (value) => {
                 if (!value) return 'Debes escribir un motivo';
                 if (value.length < 10) return 'El motivo es muy corto';
+            },
+            preConfirm: async (motivo) => {
+                try {
+                    await serviciosService.cancelarServicio(id, { motivo });
+                    return true;
+                } catch (error) {
+                    Swal.showValidationMessage(
+                        `Error: ${error.response?.data?.message || 'No se pudo cancelar'}`
+                    );
+                }
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire('Cancelado', 'El servicio ha sido cancelado exitosamente.', 'success');
+                fetchServicios();
             }
         });
-
-        if (motivo) {
-            try {
-                await serviciosService.cancelarServicio(id, { motivo });
-                Swal.fire('Cancelado', 'El servicio ha sido cancelado.', 'success');
-                fetchServicios(); 
-            } catch (error) {
-                console.error(error);
-                Swal.fire('Error', error.response?.data?.message || 'No se pudo cancelar', 'error');
-            }
-        }
     };
 
     const ServiceCard = ({ servicio, esValoracion = false }) => {

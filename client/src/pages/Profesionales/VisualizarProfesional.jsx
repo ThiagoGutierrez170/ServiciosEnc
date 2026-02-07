@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { profesionalesService } from '../../utils/Services/profesionales.service';
+import { useAuth } from '../../context/useAuth';
 import Swal from 'sweetalert2';
 import { 
     MapPin, Phone, Clock, Calendar, Briefcase, Star, 
@@ -29,6 +30,7 @@ const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Vier
 const VisualizarProfesional = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { user } = useAuth();
     
     const [profesional, setProfesional] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -205,9 +207,11 @@ const VisualizarProfesional = () => {
 
                         <div className="flex flex-col gap-3 w-full md:w-auto mt-4 md:mt-0">
                             {profesional.telefono && <button onClick={handleWhatsApp} className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition w-full md:w-64"><MessageCircle size={20} /> Contactar por WhatsApp</button>}
-                            <button onClick={handleSolicitarServicio} className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition w-full md:w-64">
-                                <FileText size={20} /> Solicitar Servicio
-                            </button>
+                            {(!user || user.estado === 'activo') && (
+                                <button onClick={handleSolicitarServicio} className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition w-full md:w-64">
+                                    <FileText size={20} /> Solicitar Servicio
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>
