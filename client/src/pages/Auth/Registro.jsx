@@ -59,7 +59,6 @@ function Registro() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
             <div className="w-full max-w-md bg-white rounded-lg shadow-xl p-8">
-                <h2 className="text-2xl font-bold text-center text-gray-800 mb-6">Crear Cuenta</h2>
                 
                 {step === 'registro' && (
                     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
