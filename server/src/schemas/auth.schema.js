@@ -1,12 +1,23 @@
 import {z} from 'zod';
 
-// Regex para complejidad de contraseña: Mínimo 8 caracteres, al menos 1 mayúscula, 1 minúscula, 1 número y 1 símbolo.
-const passwordComplexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@$!%*?&\.\,-]{8,}$/;
+// Regex para complejidad de contraseña: Mínimo 8 caracteres, al menos 1 mayúscula, 1 minúscula y un número.
+const passwordComplexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 // Regex de "Lista Negra": Bloquea < > " ' { } \
 // Esto previene inyección XSS básica y caracteres que podrían romper JSON o consultas.
 const noSpecialCharsRegex = /^[^<>"'{}\\]+$/;
-const securityErrorMessage = "No se permiten caracteres especiales (<, >, comillas, llaves)";
+const securityErrorMessage = "No se permiten caracteres especiales";
+
+const calcularEdad = (fechaNacimientoString) => {
+    const hoy = new Date();
+    const fechaNac = new Date(fechaNacimientoString);
+    let edad = hoy.getFullYear() - fechaNac.getFullYear();
+    const mes = hoy.getMonth() - fechaNac.getMonth();
+    if (mes < 0 || (mes === 0 && hoy.getDate() < fechaNac.getDate())) {
+        edad--;
+    }
+    return edad;
+};
 
 export const registerSchema = z.object({
     nombre: 
@@ -38,13 +49,26 @@ export const registerSchema = z.object({
         .email('El formato del email es inválido')
         .regex(noSpecialCharsRegex, { message: securityErrorMessage }),
     password:
-        z.string({
-            required_error: 'La contraseña es obligatoria'
+        z.string({ 
+            required_error: 'La contraseña es obligatoria' 
         })
         .min(8, {message: 'La contraseña debe tener al menos 8 caracteres'})
         .regex(passwordComplexityRegex,
-            {message: 'La contraseña debe contener al menos una letra mayúscula, una letra minúscula, un número y un símbolo'}
-        )
+            {message: 'La contraseña debe contener al menos una letra mayúscula y un número'}
+        ),
+    fechaNacimiento: z.string()
+            .refine((val) => {
+                if (!val) return true;
+                const edad = calcularEdad(val);
+                return edad >= 18;
+            }, { message: "Debes tener al menos 18 años." })
+            .refine((val) => {
+                if (!val) return true;
+                const edad = calcularEdad(val);
+                return edad <= 100;
+            }, { message: "Fecha no válida." })
+            .optional()
+            .or(z.literal('')),
 });
 
 export const loginSchema = z.object({
@@ -100,12 +124,12 @@ export const crearNuevaPasswordSchema = z.object({
     .length(6, { message: 'El código debe tener exactamente 6 caracteres' })
     .regex(/^\d+$/, { message: 'El código solo contiene números' }),
 
-    newPassword: z.string({
-        required_error: 'La nueva contraseña es obligatoria'
+    newPassword: z.string({ 
+        required_error: 'La nueva contraseña es obligatoria' 
     })
     .min(8, { message: 'Mínimo 8 caracteres' })
     .regex(passwordComplexityRegex, { 
-        message: 'La contraseña debe tener mayúscula, minúscula, número y símbolo' 
+        message: 'La contraseña debe tener mayúscula y un número'
     }),
 
     confirmPassword: z.string({
