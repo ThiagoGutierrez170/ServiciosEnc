@@ -18,6 +18,12 @@ import valoracionRoutes from './src/routes/valoraciones.routes.js';
 // Cargar variables de entorno
 dotenv.config();
 
+// console.log para verificar que las variables de entorno se están cargando correctamente
+console.log('--- CONFIGURACIÓN DE ENTORNO ---');
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('CLIENTE_URL:', process.env.CLIENTE_URL);
+console.log('--------------------------------');
+
 // iniciar aplicación express
 const app = express();
 
@@ -28,7 +34,7 @@ app.set('trust proxy', 1);
 app.use(morgan('dev'));
 
 const corsOptions = {
-  origin: process.env.CLIENTE_URL || 'http://localhost:5000', // URL de tu frontend en Railway
+  origin: process.env.CLIENTE_URL || 'http://localhost:5000', // url del cliente React
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
