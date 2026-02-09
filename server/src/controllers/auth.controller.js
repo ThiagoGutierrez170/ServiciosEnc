@@ -273,7 +273,7 @@ export const login = async (req, res) => {
 export const logout = (req, res) => {
     try {
         // 1. Limpiar o eliminar la cookie que contiene el JWT
-        res.clearCookie('token'); 
+        res.clearCookie('token', getCookieOptions());
         
         // 2. Enviar respuesta exitosa
         return res.status(200).json({ 
