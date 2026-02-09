@@ -12,6 +12,7 @@ export const transporter = nodemailer.createTransport({
         user: process.env.SMTP_USER, // el correo
         pass: process.env.SMTP_PASS, // la contraseña de aplicación
     },
+    family: 4
 });
 
 // verificación de conexión
