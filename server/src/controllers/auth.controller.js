@@ -9,8 +9,18 @@ import { validarFechaNacimiento } from '../utils/dateValidacion.js';
 import { enviarCorreoVerificacion } from '../utils/emailService.js';
 
 const MAX_LOGIN_ATTEMPTS = parseInt(process.env.MAX_LOGIN_ATTEMPTS) || 5;
-const LOCK_TIME_MS = parseInt(process.env.LOCK_TIME_MS) || 15 * 60 * 1000; // Lo fijo a 15 minutos
+const LOCK_TIME_MS = parseInt(process.env.LOCK_TIME_MS) || 15 * 60 * 1000; // 15 minutos
 const MAX_VERIFICATION_ATTEMPTS = parseInt(process.env.MAX_VERIFICATION_ATTEMPTS) || 5;
+
+const getCookieOptions = () => {
+    const isProduction = process.env.NODE_ENV === 'production';
+    return {
+        httpOnly: true,
+        secure: isProduction, 
+        sameSite: isProduction ? 'none' : 'lax',
+        maxAge: 2 * 60 * 60 * 1000 // 2 horas
+    };
+};
 
 export const register = async (req, res) => {
     try {
@@ -53,8 +63,6 @@ export const register = async (req, res) => {
         //generar codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(email);
 
-        await enviarCorreoVerificacion(email, codigoVerificacion, nombre);
-
         //Crea el nuevo usuario
         const nuevoUsuario = new Usuario({
             nombre,
@@ -85,16 +93,14 @@ export const register = async (req, res) => {
             }
         });
 
+        enviarCorreoVerificacion(email, codigoVerificacion, nombre)
+            .catch(err => console.error(`Error enviando correo background a ${email}:`, err));
+
         //Generar el token
         const token = await generateToken({ id: nuevoUsuario._id, rol: nuevoUsuario.rol });
         
         //enviar el token y el usuario a la cookie
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production', // true en Railway (HTTPS), false en local
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-            maxAge: 2 * 60 * 60 * 1000 // 2 horas
-        });
+        res.cookie('token', token, getCookieOptions());
 
         // enviar la respuesta
         return res.status(201).json({ 
@@ -249,12 +255,7 @@ export const login = async (req, res) => {
         const token = await generateToken({ id: usuario._id, rol: usuario.rol });
 
         // Enviar el token y el usuario a la cookie
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production', // true en Railway (HTTPS), false en local
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-            maxAge: 2 * 60 * 60 * 1000 // 2 horas
-        });
+        res.cookie('token', token, getCookieOptions());
 
         return res.status(200).json({ 
             ok: true, 
@@ -312,7 +313,8 @@ export const reenviarCodigo = async (req, res) => {
         // generar y enviar el codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(usuario.email);
 
-        await enviarCorreoVerificacion(usuario.email, codigoVerificacion, usuario.nombre);
+        enviarCorreoVerificacion(usuario.email, codigoVerificacion, usuario.nombre)
+            .catch(err => console.error("Error reenviando código:", err));
 
         usuario.codigoVerificacion = codigoVerificacion;
         usuario.codigoVerificacionExpires = expiraEn;
@@ -369,7 +371,8 @@ export const actualizarEmail = async (req, res) => {
         // generar y enviar nuevo codigo de verificacion
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(newEmail);
 
-        await enviarCorreoVerificacion(newEmail, codigoVerificacion, usuario.nombre);
+        enviarCorreoVerificacion(newEmail, codigoVerificacion, usuario.nombre)
+            .catch(err => console.error("Error enviando código a nuevo email:", err));
 
         await createLogEvent({
             actorId: usuario._id,
@@ -525,15 +528,8 @@ export const recuperarPassword = async (req, res) => {
 
         const { codigoVerificacion, expiraEn } = generarCodigoVerificacion(email);
 
-        try {
-            await enviarCorreoVerificacion(email, codigoVerificacion, usuario.nombre);
-        } catch (emailError) {
-            console.error('Fallo al enviar correo de recuperación:', emailError);
-            return res.status(500).json({ 
-                ok: false, 
-                message: 'No se pudo enviar el correo de recuperación.' 
-            });
-        }
+        enviarCorreoVerificacion(email, codigoVerificacion, usuario.nombre)
+            .catch(err => console.error("Error enviando recuperación:", err));
 
         usuario.codigoVerificacion = codigoVerificacion;
         usuario.codigoVerificacionExpires = expiraEn;

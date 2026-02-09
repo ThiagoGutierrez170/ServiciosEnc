@@ -242,14 +242,13 @@ export const bloquearDesbloquearUsuario = async (req, res) => {
             const motivoCorreo = (tipoBloqueoEmail === 'desbloqueo') 
                 ? 'Tu cuenta ha sido reactivada por un administrador.' 
                 : motivo;
-
-            await enviarNotificacionBloqueo(
+            enviarNotificacionBloqueo(
                 usuario.email, 
                 usuario.nombre, 
                 tipoBloqueoEmail, 
                 motivoCorreo, 
                 fechaDesbloqueoEmail 
-            );
+            ).catch(err => console.error("Error background email bloqueo:", err));
         }
 
         await createLogEvent({
@@ -424,12 +423,14 @@ export const responderApelacion = async (req, res) => {
             LogDetalles += `Cuenta desbloqueada. Se perdonaron ${perdonadas} banderas recientes.`;
 
             // enviar notificacion de apelacion aceptada
-            await enviarNotificacionApelacion(usuario.email, usuario.nombre, 'aceptada', comentarioAdmin);
+            enviarNotificacionApelacion(usuario.email, usuario.nombre, 'aceptada', comentarioAdmin)
+                .catch(err => console.error("Error background email apelacion:", err));
         } else {
             LogDetalles += `Solicitud rechazada por el administrador. Motivo: ${comentarioAdmin}`;
 
             // enviar notificacion de apelacion rechazada
-            await enviarNotificacionApelacion(usuario.email, usuario.nombre, 'rechazada', comentarioAdmin);
+            enviarNotificacionApelacion(usuario.email, usuario.nombre, 'rechazada', comentarioAdmin)
+                .catch(err => console.error("Error background email apelacion:", err));
         }
         
         await usuario.save();

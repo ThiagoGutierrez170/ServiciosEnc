@@ -168,17 +168,13 @@ export const crearServicio = async (req, res) => {
 
         await nuevoServicio.save();
 
-        try {
-            await enviarNotificacionNuevaSolicitud(
-                profesional.usuarioId.email, // Email del profesional
-                profesional.usuarioId.nombre, // Nombre del profesional
-                usuario.nombre + ' ' + usuario.apellido, // Nombre del cliente
-                fechaHoraServicio,
-                descripcion
-            );
-        } catch (emailError) {
-            console.error("Error enviando email al profesional:", emailError);
-        }
+        enviarNotificacionNuevaSolicitud(
+            profesional.usuarioId.email,
+            profesional.usuarioId.nombre,
+            usuario.nombre + ' ' + usuario.apellido,
+            fechaHoraServicio,
+            descripcion
+        ).catch(err => console.error("Error background email solicitud:", err));
 
         await createLogEvent({
             actorId: userId,
@@ -543,18 +539,14 @@ export const responderServicio = async (req, res) => {
         servicio.estado = nuevoEstado;
         await servicio.save();
 
-        try {
-            const usuarioProfesional = await Usuario.findById(userId);
+        const usuarioProfesional = await Usuario.findById(userId);
             
-            await enviarNotificacionRespuestaSolicitud(
-                servicio.usuarioId.email, // Email del cliente (obtenido de la solicitud)
-                servicio.usuarioId.nombre, // Nombre del cliente
-                usuarioProfesional.nombre + ' ' + usuarioProfesional.apellido, // Nombre del profesional
-                nuevoEstado // si fue aceptada o rechazada
-            );
-        } catch (emailError) {
-            console.error("Error enviando email al cliente:", emailError);
-        }
+        enviarNotificacionRespuestaSolicitud(
+            servicio.usuarioId.email, 
+            servicio.usuarioId.nombre, 
+            usuarioProfesional.nombre + ' ' + usuarioProfesional.apellido, 
+            nuevoEstado 
+        ).catch(err => console.error("Error background email respuesta:", err));
 
         await createLogEvent({
             actorId: userId, //id del usuario del profesional
@@ -640,25 +632,14 @@ export const cancelarServicio = async (req, res) => {
 
         await servicio.save();
 
-        try {
-            if (esCliente) {
-                await enviarNotificacionCancelacion(
-                    servicio.profesionalId.usuarioId.email, 
-                    servicio.profesionalId.usuarioId.nombre, 
-                    servicio.usuarioId.nombre + ' ' + servicio.usuarioId.apellido, 
-                    motivo
-                );
-            } else {
-                await enviarNotificacionCancelacion(
-                    servicio.usuarioId.email, 
-                    servicio.usuarioId.nombre, 
-                    servicio.profesionalId.usuarioId.nombre + ' ' + servicio.profesionalId.usuarioId.apellido, 
-                    motivo
-                );
-            }
-        } catch (emailError) {
-            console.error("Error enviando email de cancelación:", emailError);
-        }
+        const emailDestino = esCliente ? servicio.profesionalId.usuarioId.email : servicio.usuarioId.email;
+        const nombreDestino = esCliente ? servicio.profesionalId.usuarioId.nombre : servicio.usuarioId.nombre;
+        const nombreSolicitante = esCliente 
+            ? servicio.usuarioId.nombre + ' ' + servicio.usuarioId.apellido 
+            : servicio.profesionalId.usuarioId.nombre + ' ' + servicio.profesionalId.usuarioId.apellido;
+
+        enviarNotificacionCancelacion(emailDestino, nombreDestino, nombreSolicitante, motivo)
+            .catch(err => console.error("Error background email cancelación:", err));
 
         await createLogEvent({
             actorId: userId,
