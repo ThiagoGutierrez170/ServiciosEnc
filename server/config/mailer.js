@@ -13,12 +13,11 @@ export const transporter = nodemailer.createTransport({
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
     },
-    family: 4,
-
     lookup: (hostname, options, callback) => {
         options.family = 4;
         dns.lookup(hostname, options, callback);
     },
+    family: 4,
 
     connectionTimeout: 30000, 
     greetingTimeout: 30000,
