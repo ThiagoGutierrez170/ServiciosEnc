@@ -15,14 +15,9 @@ export const transporter = nodemailer.createTransport({
     family: 4,
 
     tls: {
-        ciphers: 'SSLv3',
-        rejectUnauthorized: false 
-    }
-});
-
-// verificación de conexión
-transporter.verify().then(() => {
-    console.log('Listo para enviar correos');
-}).catch((error) => {
-    console.log('Error en la configuración de correo:', error);
+        rejectUnauthorized: false // Ayuda si Railway tiene problemas con certificados
+    },
+    connectionTimeout: 10000, // 10 segundos máximo para intentar conectar
+    greetingTimeout: 5000,
+    socketTimeout: 10000
 });

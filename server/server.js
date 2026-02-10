@@ -57,9 +57,14 @@ app.use("/api/reportes", reportesRoutes);
 app.use("/api/valoraciones", valoracionRoutes);
 
 
-// Ruta de prueba (ruta raíz)
-app.get('/', (req, res) => {
-    res.send('Servidor Express funcionando sin base de datos.');
+app.get('/api/debug-config', (req, res) => {
+    res.json({
+        mensaje: "Estado de configuración",
+        entorno: process.env.NODE_ENV,
+        clienteUrl: process.env.CLIENTE_URL,
+        protocoloSeguro: req.secure || req.headers['x-forwarded-proto'] === 'https',
+        cookiesRecibidas: req.cookies ? Object.keys(req.cookies) : "Ninguna"
+    });
 });
 
 // Iniciar el servidor
