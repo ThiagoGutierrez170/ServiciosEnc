@@ -20,28 +20,28 @@ const horaAMinutos = (hora) => {
     return h * 60 + m;
 };
 
-const esHoraValida = (horarios, fechaServicioDate) => {
-    // 0 = Domingo, 6 = Sábado.
-    const diaSemana = fechaServicioDate.getDay();
+const obtenerFechaParaguay = (date) => {
+    const fechaString = new Date(date).toLocaleString("en-US", { timeZone: "America/Asuncion" });
+    return new Date(fechaString);
+};
+
+const esHoraValida = (horarios, fechaServicioUTC) => {
+    const fechaPY = obtenerFechaParaguay(fechaServicioUTC);
+
+    const diaSemana = fechaPY.getDay();
     const horarioDia = horarios.find(h => h.dia === diaSemana);
 
-    if (!horarioDia) {
-        return false; // si no hay horario para el día, no es válido
-    }
+    if (!horarioDia) return false;
 
     const { estado, intervalos } = horarioDia;
 
-    if (estado === 'Cerrado') {
-        return false; // si el estado es Cerrado, no es válido
-    }
+    if (estado === 'Cerrado') return false;
 
-    //verificar si el servicio se encuentra dentro del horario
     if (estado === 'Abierto') {
-        if (!intervalos || intervalos.length === 0) {
-            return false; // si el estado es Abierto y no hay intervalos, no es válido
-        }
+        if (!intervalos || intervalos.length === 0) return false;
 
-        const horaSolitadaMinutos = fechaServicioDate.getHours() * 60 + fechaServicioDate.getMinutes();
+        const horaSolitadaMinutos = fechaPY.getHours() * 60 + fechaPY.getMinutes();
+
         for (const intervalo of intervalos) {
             const aperturaMinutos = horaAMinutos(intervalo.apertura);
             let cierreMinutos = horaAMinutos(intervalo.cierre);
@@ -50,11 +50,7 @@ const esHoraValida = (horarios, fechaServicioDate) => {
                 cierreMinutos = 24 * 60;
             }
 
-            // si la apertura es igual o mayor que el cierre, es intervalo invalido
-            if (aperturaMinutos >= cierreMinutos) {
-                console.warn(`Intervalo de horario inválido detectado (Apertura: ${intervalo.apertura} >= Cierre: ${intervalo.cierre}). Ignorado.`);
-                continue; 
-            }
+            if (aperturaMinutos >= cierreMinutos) continue; 
 
             if (horaSolitadaMinutos >= aperturaMinutos && horaSolitadaMinutos < cierreMinutos) { 
                 return true;
@@ -145,11 +141,15 @@ export const crearServicio = async (req, res) => {
         }
 
         if (!esHoraValida(profesional.horarios, fechaServicioDate)) { 
-            // Mensaje de error detallado
-            const diaSolicitado = DIAS_SEMANA[fechaServicioDate.getDay()];
-            // Usar 'es-AR' para asegurar el formato 24h en la salida si la hora está en 24h
-            const horaSolicitada = fechaServicioDate.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hour12: false });
 
+            const diaSolicitado = DIAS_SEMANA[fechaServicioDate.getDay()];
+
+            const horaSolicitada = fechaServicioDate.toLocaleTimeString('es-PY', { 
+                timeZone: 'America/Asuncion',
+                hour: '2-digit', 
+                minute: '2-digit', 
+                hour12: false 
+            });
             return res.status(400).json({
                 ok: false,
                 message: `La fecha y hora solicitada (${diaSolicitado} a las ${horaSolicitada}) está fuera del horario de disponibilidad del profesional. Por favor, seleccione un horario válido.`,
