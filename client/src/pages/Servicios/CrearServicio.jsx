@@ -47,7 +47,10 @@ const CrearServicio = () => {
     const [geoError, setGeoError] = useState(null);
     
     const [fechaSeleccionada, setFechaSeleccionada] = useState('');
-    const [horaSeleccionada, setHoraSeleccionada] = useState('');
+    const [hora12, setHora12] = useState('');     // 1 a 12
+    const [minutos, setMinutos] = useState('00'); // 00 a 59
+    const [periodo, setPeriodo] = useState('AM'); // AM o PM
+
     const [mapPosition, setMapPosition] = useState(null);
     const defaultCenter = { lat: -27.3306, lng: -55.8667 }; 
 
@@ -68,7 +71,8 @@ const CrearServicio = () => {
             descripcion: '',
             clienteDireccion: '',
             esDomicilio: false,
-            coordenadas: null
+            coordenadas: null,
+            fechaHoraServicio: ''
         }
     });
 
@@ -89,11 +93,22 @@ const CrearServicio = () => {
     }, [profesionalSeleccionado, navigate, setValue]);
 
     useEffect(() => {
-        if (fechaSeleccionada && horaSeleccionada) {
-            const fechaCompleta = new Date(`${fechaSeleccionada}T${horaSeleccionada}`);
+        if (fechaSeleccionada && hora12 && minutos) {
+            let hora24 = parseInt(hora12, 10);
+
+            if (periodo === 'PM' && hora24 !== 12) {
+                hora24 += 12;
+            } else if (periodo === 'AM' && hora24 === 12) {
+                hora24 = 0;
+            }
+
+            const horaString = `${hora24.toString().padStart(2, '0')}:${minutos}`;
+            
+            const fechaCompleta = new Date(`${fechaSeleccionada}T${horaString}:00`);
+            
             setValue('fechaHoraServicio', fechaCompleta, { shouldValidate: true });
         }
-    }, [fechaSeleccionada, horaSeleccionada, setValue]);
+    }, [fechaSeleccionada, hora12, minutos, periodo, setValue]);
 
     useEffect(() => {
         if (!esDomicilio) {
@@ -151,11 +166,19 @@ const CrearServicio = () => {
             setFechaSeleccionada(getTomorrowString());
         }
         
-        if (!horaSeleccionada) {
-             const now = new Date();
-             now.setHours(now.getHours() + 2);
-             setHoraSeleccionada(now.toTimeString().slice(0, 5));
-        }
+        const now = new Date();
+        now.setHours(now.getHours() + 2);
+        
+        let h = now.getHours();
+        const m = '00'; 
+        const p = h >= 12 ? 'PM' : 'AM';
+
+        h = h % 12;
+        h = h ? h : 12;
+
+        setHora12(h.toString());
+        setMinutos(m);
+        setPeriodo(p);
     };
 
     const onSubmit = async (data) => {
@@ -197,6 +220,9 @@ const CrearServicio = () => {
     };
 
     if (!profesionalSeleccionado) return null; 
+
+    const horasOptions = Array.from({ length: 12 }, (_, i) => i + 1);
+    const minutosOptions = ['00', '15', '30', '45']; 
 
     return (
         <div className="max-w-4xl mx-auto p-4 sm:p-6 pb-24">
@@ -258,11 +284,11 @@ const CrearServicio = () => {
 
                                 <div className="relative flex items-center py-2 mb-3">
                                     <div className="flex-grow border-t border-gray-200"></div>
-                                    <span className="flex-shrink-0 mx-4 text-gray-400 text-xs uppercase font-semibold">O personaliza tu horario</span>
+                                    <span className="flex-shrink-0 mx-4 text-gray-400 text-xs uppercase font-semibold">Selecciona fecha y hora</span>
                                     <div className="flex-grow border-t border-gray-200"></div>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-3">
                                     <div className="relative">
                                         <input 
                                             type="date" 
@@ -271,13 +297,46 @@ const CrearServicio = () => {
                                             className="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500 transition"
                                         />
                                     </div>
-                                    <div className="relative">
-                                        <input 
-                                            type="time" 
-                                            value={horaSeleccionada} 
-                                            onChange={(e) => setHoraSeleccionada(e.target.value)} 
-                                            className="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500 transition"
-                                        />
+
+                                    <div className="flex gap-2">
+                                        {/* selector de hora (1-12) */}
+                                        <div className="flex-1">
+                                            <select
+                                                value={hora12}
+                                                onChange={(e) => setHora12(e.target.value)}
+                                                className="w-full p-2.5 border border-gray-300 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500 bg-white"
+                                            >
+                                                <option value="" disabled>Hora</option>
+                                                {horasOptions.map(h => (
+                                                    <option key={h} value={h}>{h}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        
+                                        {/* selector de minutos */}
+                                        <div className="w-1/4">
+                                            <select
+                                                value={minutos}
+                                                onChange={(e) => setMinutos(e.target.value)}
+                                                className="w-full p-2.5 border border-gray-300 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500 bg-white"
+                                            >
+                                                {minutosOptions.map(m => (
+                                                    <option key={m} value={m}>{m}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {/* selector AM/PM */}
+                                        <div className="w-1/4">
+                                            <select
+                                                value={periodo}
+                                                onChange={(e) => setPeriodo(e.target.value)}
+                                                className="w-full p-2.5 border border-gray-300 rounded-lg outline-none text-sm font-bold focus:ring-2 focus:ring-blue-500 bg-gray-50"
+                                            >
+                                                <option value="AM">AM</option>
+                                                <option value="PM">PM</option>
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
                                 {errors.fechaHoraServicio && <p className="text-red-500 text-xs mt-2 font-medium bg-red-50 p-2 rounded border border-red-100">{errors.fechaHoraServicio.message}</p>}

@@ -18,12 +18,6 @@ import valoracionRoutes from './src/routes/valoraciones.routes.js';
 // Cargar variables de entorno
 dotenv.config();
 
-// console.log para verificar que las variables de entorno se están cargando correctamente
-console.log('--- CONFIGURACIÓN DE ENTORNO ---');
-console.log('NODE_ENV:', process.env.NODE_ENV);
-console.log('CLIENTE_URL:', process.env.CLIENTE_URL);
-console.log('--------------------------------');
-
 // iniciar aplicación express
 const app = express();
 
