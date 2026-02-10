@@ -5,19 +5,20 @@ dotenv.config();
 
 // configuración del transporte (SMTP)
 export const transporter = nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp-relay.brevo.com',
+    port: 587,
+    secure: false,
     auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
     },
-    family: 4,
-
-    connectionTimeout: 30000, 
-    greetingTimeout: 30000,
 
     tls: {
         rejectUnauthorized: false,
     },
+
+    connectionTimeout: 30000, 
+    greetingTimeout: 30000,
 
     // logs de depuración
     debug: true,
