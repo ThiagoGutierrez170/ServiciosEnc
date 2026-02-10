@@ -5,12 +5,12 @@ dotenv.config();
 
 // configuración del transporte (SMTP)
 export const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com', // smtp.gmail.com para Gmail
-    port: process.env.SMTP_PORT || 465, 
-    secure: true, 
+    host: 'smtp.gmail.com',
+    port: 587, 
+    secure: false,
     auth: {
-        user: process.env.SMTP_USER, // el correo
-        pass: process.env.SMTP_PASS, // la contraseña de aplicación
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
     },
     family: 4,
 
@@ -28,5 +28,5 @@ export const transporter = nodemailer.createTransport({
 });
 
 transporter.verify()
-    .then(() => console.log('Servidor de correos conectado correctamente (Puerto 465)'))
-    .catch((error) => console.error('Error verificando conexión SMTP:', error));
+    .then(() => console.log('Servidor de correos listo (Puerto 587)'))
+    .catch((error) => console.error('Error conexión SMTP:', error));
