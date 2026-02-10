@@ -5,7 +5,7 @@ dotenv.config();
 
 // configuración del transporte (SMTP)
 export const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
+    service: 'gmail',
     auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
@@ -25,5 +25,5 @@ export const transporter = nodemailer.createTransport({
 });
 
 transporter.verify()
-    .then(() => console.log('Servicio Gmail Listo'))
-    .catch((error) => console.error('Error verificando Gmail:', error.message));
+    .then(() => console.log('SMTP Gmail Listo (Modo Service)'))
+    .catch((error) => console.error('Error SMTP:', error.message));

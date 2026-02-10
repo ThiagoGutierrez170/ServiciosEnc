@@ -56,17 +56,6 @@ app.use("/api/servicios", serviciosRoutes);
 app.use("/api/reportes", reportesRoutes);
 app.use("/api/valoraciones", valoracionRoutes);
 
-
-app.get('/api/debug-config', (req, res) => {
-    res.json({
-        mensaje: "Estado de configuración",
-        entorno: process.env.NODE_ENV,
-        clienteUrl: process.env.CLIENTE_URL,
-        protocoloSeguro: req.secure || req.headers['x-forwarded-proto'] === 'https',
-        cookiesRecibidas: req.cookies ? Object.keys(req.cookies) : "Ninguna"
-    });
-});
-
 // Iniciar el servidor
 conetDB().then(async () => {
     console.log('Conexión exitosa a la base de datos.');
