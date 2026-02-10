@@ -7,8 +7,8 @@ dotenv.config();
 // configuración del transporte (SMTP)
 export const transporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',
-    port: 465, 
-    secure: true,
+    port: 587, 
+    secure: false,
     auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
@@ -24,7 +24,8 @@ export const transporter = nodemailer.createTransport({
     socketTimeout: 30000,
 
     tls: {
-        rejectUnauthorized: false // Evita bloqueos por certificados en el contenedor
+        rejectUnauthorized: false, // Evita bloqueos por certificados en el contenedor
+        ciphers: 'SSLv3'
     },
 
     // logs de depuración
@@ -33,5 +34,5 @@ export const transporter = nodemailer.createTransport({
 });
 
 transporter.verify()
-    .then(() => console.log('SMTP Listo (Puerto 465 + IPv4 Forzado)'))
+    .then(() => console.log('SMTP Listo (Puerto 587 + IPv4 Forzado)'))
     .catch((error) => console.error('Error SMTP:', error.message));
