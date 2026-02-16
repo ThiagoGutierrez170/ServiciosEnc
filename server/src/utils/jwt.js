@@ -5,7 +5,7 @@ export function generateToken(payload) {
         jwt.sign(
             payload, 
             process.env.JWT_SECRET, 
-            { expiresIn: '2h' }, 
+            { expiresIn: '7d' }, 
             (err, token) => {
                 if (err) {
                     reject(err);

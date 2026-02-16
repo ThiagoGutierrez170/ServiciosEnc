@@ -18,7 +18,7 @@ const getCookieOptions = () => {
         httpOnly: true,
         secure: isProduction, 
         sameSite: isProduction ? 'none' : 'lax',
-        maxAge: 2 * 60 * 60 * 1000 // 2 horas
+        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 días
     };
 };
 
