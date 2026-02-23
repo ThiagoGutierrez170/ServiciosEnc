@@ -5,7 +5,6 @@ import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
 import { enviarNotificacionNuevaApelacion } from '../utils/emailService.js';
-import fs from 'fs-extra';
 import cloudinary from '../utils/cloudinary.js';
 
 export const getUsuarioPerfil = async (req, res) => {
@@ -372,22 +371,13 @@ export const subirFotoPerfil = async (req, res) => {
     try {
         const userId = req.userId;
 
-        // verificar si viene el archivo
+        // verificar si viene el archivo en la memoria (buffer)
         if (!req.file) {
             return res.status(400).json({ ok: false, message: 'No se ha subido ninguna imagen' });
         }
 
-        // subir a Cloudinary
-        const result = await cloudinary.uploader.upload(req.file.path, {
-            folder: 'servicios-encarnacion/usuarios', 
-            gravity: "face", 
-            crop: "fill",    
-            width: 500,      
-            height: 500
-        });
-
-        // borrar el archivo temporal
-        await fs.unlink(req.file.path); 
+        // Subir a Cloudinary usando el buffer de la RAM
+        const result = await uploadToCloudinary(req.file.buffer);
 
         // guardar la URL en el perfil del usuario
         const usuario = await Usuario.findByIdAndUpdate(
@@ -403,12 +393,8 @@ export const subirFotoPerfil = async (req, res) => {
         });
 
     } catch (error) {
-        if (req.file && req.file.path) {
-            //eliminacion del archivo temporal en caso de error
-             try { await fs.unlink(req.file.path); } catch(e){}
-        }
-        console.error(error);
-        return res.status(500).json({ ok: false, message: 'Error al subir la imagen' });
+        console.error('Error en subirFotoPerfil:', error);
+        return res.status(500).json({ ok: false, message: 'Error al procesar y subir la imagen' });
     }
 };
 
@@ -423,6 +409,7 @@ export const eliminarFotoPerfil = async (req, res) => {
 
         if (usuario.foto) {
             try {
+                // extraer el public_id de la URL de Cloudinary
                 const nombreArr = usuario.foto.split('/');
                 const nombre = nombreArr[nombreArr.length - 1]; 
                 const [public_id] = nombre.split('.');
@@ -435,7 +422,7 @@ export const eliminarFotoPerfil = async (req, res) => {
             }
         }
 
-        usuario.foto = ""; //se vacia el campo de la foto
+        usuario.foto = ""; // se vacía el campo de la foto
         await usuario.save();
 
         return res.status(200).json({
@@ -445,7 +432,7 @@ export const eliminarFotoPerfil = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error('Error en eliminarFotoPerfil:', error);
         return res.status(500).json({ ok: false, message: 'Error al eliminar la foto' });
     }
 };
