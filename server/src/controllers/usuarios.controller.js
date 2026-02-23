@@ -371,20 +371,37 @@ export const subirFotoPerfil = async (req, res) => {
     try {
         const userId = req.userId;
 
-        // verificar si viene el archivo en la memoria (buffer)
         if (!req.file) {
             return res.status(400).json({ ok: false, message: 'No se ha subido ninguna imagen' });
         }
 
-        // Subir a Cloudinary usando el buffer de la RAM
+        // buscar al usuario actual para ver si ya tiene foto
+        const usuario = await Usuario.findById(userId);
+        if (!usuario) {
+            return res.status(404).json({ ok: false, message: 'Usuario no encontrado' });
+        }
+
+        // si el usuario ya tiene una foto, eliminarla
+        if (usuario.foto) {
+            try {
+                const nombreArr = usuario.foto.split('/');
+                const nombre = nombreArr[nombreArr.length - 1];
+                const [public_id_solo] = nombre.split('.');
+
+                const fullPublicId = `servicios-encarnacion/usuarios/${public_id_solo}`;
+                
+                await cloudinary.uploader.destroy(fullPublicId);
+            } catch (error) {
+                console.log("Error al eliminar la imagen anterior, continuando con la subida:", error);
+            }
+        }
+
+        // subir la imagen a Cloudinary
         const result = await uploadToCloudinary(req.file.buffer);
 
         // guardar la URL en el perfil del usuario
-        const usuario = await Usuario.findByIdAndUpdate(
-            userId, 
-            { foto: result.secure_url }, 
-            { new: true }
-        );
+        usuario.foto = result.secure_url;
+        await usuario.save();
 
         return res.status(200).json({
             ok: true,

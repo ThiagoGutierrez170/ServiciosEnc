@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getUsuarioPerfil, editarUsuario, eliminarUsuario, cambiarPassword, crearApelacion, subirFotoPerfil, eliminarFotoPerfil } from '../controllers/usuarios.controller.js';
-import { upload } from '../middlewares/upload.middleware.js';
+import { upload } from '../utils/cloudinary.js';
 import { authMiddleware, authSimpleMiddleware } from '../middlewares/auth.middleware.js';
 import { validateSchema } from '../middlewares/validator.middleware.js';
 import { editarUsuarioSchema, cambiarPasswordSchema, crearApelacionSchema } from '../schemas/usuario.schema.js';

@@ -7,11 +7,24 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET 
 });
 
-// se utiliza la memoria RAM, para que funcione en Railway
+// configuración de almacenamiento en memoria
 const storage = multer.memoryStorage();
-export const upload = multer({ storage });
 
-// Función para enviar el archivo directamente a Cloudinary
+// filtro para aceptar solo imágenes
+const fileFilter = (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+        cb(null, true);
+    } else {
+        cb(new Error('No es una imagen, por favor sube solo fotos.'), false);
+    }
+};
+
+export const upload = multer({ 
+    storage: storage,
+    limits: { fileSize: 1024 * 1024 * 5 }, // 5MB
+    fileFilter: fileFilter
+});
+
 export const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
