@@ -30,3 +30,5 @@ export const uploadToCloudinary = (fileBuffer) => {
     stream.end(fileBuffer);
   });
 };
+
+export default cloudinary;
