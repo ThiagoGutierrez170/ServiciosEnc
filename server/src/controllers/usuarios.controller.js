@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { createLogEvent } from '../utils/auditLooger.js';
 import { validarFechaNacimiento } from '../utils/dateValidacion.js';
 import { enviarNotificacionNuevaApelacion } from '../utils/emailService.js';
-import cloudinary from '../utils/cloudinary.js';
+import cloudinary, { uploadToCloudinary } from '../utils/cloudinary.js';
 
 export const getUsuarioPerfil = async (req, res) => {
     // se obtiene el id ya validado en el middleware
