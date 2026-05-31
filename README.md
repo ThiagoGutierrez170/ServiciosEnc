@@ -345,9 +345,6 @@ http://localhost:5000
 | Comando | Descripción |
 |---|---|
 | `npm run dev` | Ejecuta el frontend en modo desarrollo con Vite. |
-| `npm run build` | Genera la versión de producción del frontend. |
-| `npm run preview` | Permite previsualizar la versión compilada. |
-| `npm run lint` | Ejecuta ESLint para revisar el código. |
 
 ---
 
