@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import morgan from "morgan"; 
 import conetDB from './config/Db.config.js';
 import initAdmin from './config/initAdmin.config.js';
+import dns from 'node:dns';
 
 // importar rutas
 import authRoutes from './src/routes/auth.routes.js';
@@ -17,6 +18,10 @@ import valoracionRoutes from './src/routes/valoraciones.routes.js';
 
 // Cargar variables de entorno
 dotenv.config();
+
+if (process.env.NODE_ENV !== 'production') {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+}
 
 // iniciar aplicación express
 const app = express();
